@@ -1,9 +1,6 @@
 export default async function handler(req, res) {
   const { url: target } = req.query;
-
-  if (!target) {
-    return res.status(400).send('Missing url parameter');
-  }
+  if (!target) return res.status(400).send('Missing url parameter');
 
   const allowedHosts = [
     'pixabay.com',
@@ -12,7 +9,8 @@ export default async function handler(req, res) {
     'cdn.islamic.network',
     'everyayah.com',
     'verses.quran.com',
-    'audio.qurancdn.com'
+    'audio.qurancdn.com',
+    'mp3quran.net'
   ];
 
   let parsedTarget;
@@ -25,35 +23,20 @@ export default async function handler(req, res) {
   const isAllowed = allowedHosts.some(
     (host) => parsedTarget.hostname === host || parsedTarget.hostname.endsWith('.' + host)
   );
-  if (!isAllowed) {
-    return res.status(403).send('Host not allowed');
-  }
+  if (!isAllowed) return res.status(403).send('Host not allowed');
 
   const fetchHeaders = {};
-  if (req.headers.range) {
-    fetchHeaders['Range'] = req.headers.range;
-  }
+  if (req.headers.range) fetchHeaders['Range'] = req.headers.range;
 
   try {
-    const response = await fetch(target, {
-      headers: fetchHeaders,
-      redirect: 'follow'
-    });
-
+    const response = await fetch(target, { headers: fetchHeaders, redirect: 'follow' });
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Cache-Control', 'public, max-age=86400');
 
-    const contentType = response.headers.get('content-type');
-    if (contentType) res.setHeader('Content-Type', contentType);
-
-    const contentLength = response.headers.get('content-length');
-    if (contentLength) res.setHeader('Content-Length', contentLength);
-
-    const contentRange = response.headers.get('content-range');
-    if (contentRange) res.setHeader('Content-Range', contentRange);
-
-    const acceptRanges = response.headers.get('accept-ranges');
-    if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges);
+    ['content-type', 'content-length', 'content-range', 'accept-ranges'].forEach(h => {
+      const val = response.headers.get(h);
+      if (val) res.setHeader(h, val);
+    });
 
     const arrayBuffer = await response.arrayBuffer();
     res.status(response.status).send(Buffer.from(arrayBuffer));
