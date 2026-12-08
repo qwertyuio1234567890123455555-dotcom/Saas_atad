@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استوديو المحتوى: مكتبة الصور والفيديوهات والقرآن الكريم</title>
+    
+    <!-- إعدادات PWA لتفعيل خيار التثبيت في المتصفح -->
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
+    <link rel="apple-touch-icon" href="/icon.svg">
+    <meta name="theme-color" content="#00a884">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+            background-color: #121212;
+            color: #ffffff;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        h1 { margin-bottom: 6px; font-size: 26px; }
+        .subtitle { color: #9ca3af; font-size: 14px; margin-top: 0; margin-bottom: 14px; }
+
+        .install-banner {
+            display: none;
+            margin: 0 auto 16px;
+            max-width: 520px;
+            background: linear-gradient(135deg, #162e27, #1e293b);
+            border: 1px solid #00a884;
+            padding: 10px 16px;
+            border-radius: 12px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .install-banner span { font-size: 14px; color: #e2e8f0; text-align: right; }
+        .install-app-btn {
+            background-color: #00a884;
+            color: #fff;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .install-app-btn:hover { background-color: #008f6f; }
+
+        .main-nav {
+            display: inline-flex;
+            background-color: #1a1a1a;
+            padding: 6px;
+            border-radius: 14px;
+            border: 1px solid #333;
+            margin-bottom: 24px;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        }
+        .main-nav-btn {
+            background: transparent;
+            color: #cbd5e1;
+            border: none;
+            padding: 12px 26px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+        .main-nav-btn.active {
+            background: linear-gradient(135deg, #00a884, #059669);
+            color: #ffffff;
+            box-shadow: 0 2px 10px rgba(0, 168, 132, 0.35);
+        }
+        .main-nav-btn:hover:not(.active) { background-color: #2a2a2a; }
+
+        .mode-tabs {
+            display: inline-flex;
+            background-color: #1e1e1e;
+            padding: 5px;
+            border-radius: 12px;
+            border: 1px solid #333;
+            margin-bottom: 18px;
+            gap: 5px;
+        }
+        .mode-btn {
+            background: transparent;
+            color: #cbd5e1;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .mode-btn.active { background-color: #00a884; color: #ffffff; }
+        .mode-btn:hover:not(.active) { background-color: #2a2a2a; }
+
+        .search-box {
+            margin: 0 auto 15px;
+            max-width: 560px;
+            display: flex;
+            gap: 10px;
+        }
+        input, select {
+            padding: 12px 15px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            background-color: #1e1e1e;
+            color: #fff;
+            font-size: 15px;
+            outline: none;
+        }
+        input { flex: 1; }
+        input:focus, select:focus { border-color: #00a884; }
+        button.search-btn {
+            padding: 12px 25px;
+            border-radius: 8px;
+            border: none;
+            background-color: #00a884;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        button.search-btn:hover { background-color: #008f6f; }
+
+        .categories {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        .cat-btn {
+            background-color: #262626;
+            color: #e0e0e0;
+            border: 1px solid #383838;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .cat-btn:hover { background-color: #00a884; color: #fff; border-color: #00a884; }
+        .stats-bar { margin-bottom: 20px; color: #9ca3af; font-size: 14px; }
+        .warning-msg {
+            background-color: #2d1b1b;
+            border: 1px solid #7f1d1d;
+            color: #fca5a5;
+            padding: 14px 20px;
+            border-radius: 10px;
+            max-width: 560px;
+            margin: 20px auto;
+            font-size: 15px;
+        }
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            max-width: 1250px;
+            margin: 0 auto;
+        }
+        .card {
+            background: #1e1e1e;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s;
+        }
+        .card:hover { transform: translateY(-4px); }
+        .media-wrapper {
+            position: relative;
+            width: 100%;
+            height: 220px;
+            background-color: #2a2a2a;
+        }
+        .card img, .card video { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            z-index: 2;
+            pointer-events: none;
+        }
+        .photo-badge { background-color: rgba(37, 99, 235, 0.9); color: #fff; }
+        .video-badge { background-color: rgba(220, 38, 38, 0.9); color: #fff; }
+        .download-btn {
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+            width: 100%;
+        }
+        .download-btn:hover { background-color: #1d4ed8; }
+        .video-dl-btn { background-color: #059669; }
+        .video-dl-btn:hover { background-color: #047857; }
+        .download-btn:disabled { background-color: #4b5563; cursor: wait; }
+        .load-more-container { margin: 35px auto 20px; }
+        .load-more-btn {
+            background-color: #00a884;
+            color: white;
+            border: none;
+            padding: 14px 35px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: none;
+        }
+        .load-more-btn:hover { background-color: #008f6f; }
+        .load-more-btn:disabled { background-color: #4b5563; cursor: wait; }
+
+        .quran-container { max-width: 1050px; margin: 0 auto; text-align: right; }
+        .license-banner {
+            background-color: #162e27;
+            border: 1px solid #00a884;
+            color: #a7f3d0;
+            padding: 12px 18px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .quran-controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 15px;
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 14px;
+            border: 1px solid #333;
+            margin-bottom: 20px;
+        }
+        .control-group { display: flex; flex-direction: column; gap: 6px; }
+        .control-group label { font-size: 13px; color: #9ca3af; font-weight: bold; }
+        .control-group select, .control-group input {
+            width: 100%;
+            background-color: #262626;
+            border: 1px solid #3f3f46;
+            color: #fff;
+            padding: 11px 12px;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+        .download-panel {
+            background-color: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+        .download-panel h3 { margin-top: 0; margin-bottom: 14px; font-size: 18px; color: #10b981; }
+        .range-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+        .range-row label { font-size: 14px; color: #d1d5db; }
+        .range-row select {
+            background-color: #262626;
+            border: 1px solid #444;
+            padding: 9px 12px;
+            border-radius: 8px;
+            color: #fff;
+            min-width: 110px;
+        }
+        .action-btns-row { display: flex; flex-wrap: wrap; gap: 10px; }
+        .q-btn {
+            border: none;
+            padding: 11px 18px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .q-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .q-btn-emerald { background-color: #059669; }
+        .q-btn-emerald:hover:not(:disabled) { background-color: #047857; }
+        .q-btn-blue { background-color: #2563eb; }
+        .q-btn-blue:hover:not(:disabled) { background-color: #1d4ed8; }
+        .q-btn-purple { background-color: #7c3aed; }
+        .q-btn-purple:hover:not(:disabled) { background-color: #6d28d9; }
+        .q-btn-amber { background-color: #d97706; }
+        .q-btn-amber:hover:not(:disabled) { background-color: #b45309; }
+
+        .progress-status {
+            margin-top: 12px;
+            padding: 10px 14px;
+            border-radius: 8px;
+            background-color: #262626;
+            color: #34d399;
+            font-size: 14px;
+            display: none;
+        }
+        .ayah-list-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+            padding: 12px 16px;
+            background-color: #1e1e1e;
+            border-radius: 10px;
+            border: 1px solid #333;
+        }
+        .ayah-card {
+            background-color: #1e1e1e;
+            border: 1px solid #2e2e2e;
+            border-radius: 12px;
+            padding: 18px;
+            margin-bottom: 14px;
+            transition: border-color 0.2s;
+        }
+        .ayah-card.selected { border-color: #00a884; background-color: #182623; }
+        .ayah-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #2d2d2d;
+            padding-bottom: 10px;
+        }
+        .ayah-num-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: bold;
+            color: #10b981;
+            font-size: 15px;
+        }
+        .ayah-num-badge input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #00a884;
+            cursor: pointer;
+        }
+        .ayah-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .mini-btn {
+            padding: 7px 13px;
+            border-radius: 7px;
+            border: none;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #fff;
+            transition: background 0.2s;
+        }
+        .mini-play { background-color: #00a884; }
+        .mini-play:hover { background-color: #008f6f; }
+        .mini-dl { background-color: #2563eb; }
+        .mini-dl:hover { background-color: #1d4ed8; }
+        .mini-copy { background-color: #374151; }
+        .mini-copy:hover { background-color: #4b5563; }
+
+        .ayah-text {
+            font-size: 24px;
+            line-height: 2;
+            color: #f9fafb;
+            font-family: 'Amiri', 'Traditional Arabic', 'Scheherazade New', serif;
+            margin: 6px 0 0;
+        }
+        .sticky-audio-player {
+            position: sticky;
+            bottom: 15px;
+            background-color: #18181b;
+            border: 1px solid #00a884;
+            padding: 12px 18px;
+            border-radius: 12px;
+            margin-top: 20px;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+            z-index: 50;
+        }
+        .sticky-audio-player audio { flex: 1; height: 38px; }
+    </style>
+</head>
+<body>
+
+    <h1>استوديو المحتوى والمونتاج</h1>
+    <p class="subtitle">مكتبة صور وفيديوهات حقيقية بدون حقوق + مكتبة القرآن الكريم الصوتية والنصية للتنزيل المباشر</p>
+
+    <div class="install-banner" id="installBanner">
+        <span>📲 يمكنك تثبيت الموقع كتطبيق مستقل على شاشتك الرئيسية!</span>
+        <button class="install-app-btn" id="installAppBtn" onclick="triggerPwaInstall()">تثبيت التطبيق</button>
+    </div>
+
+    <div class="main-nav">
+        <button class="main-nav-btn active" id="nav-media" onclick="switchMainSection('media')">🖼️ مكتبة الصور والفيديوهات</button>
+        <button class="main-nav-btn" id="nav-quran" onclick="switchMainSection('quran')">📖 القرآن الكريم (استماع وتحميل)</button>
+    </div>
+
+    <div id="section-media">
+        <div class="mode-tabs">
+            <button class="mode-btn active" id="tab-all" onclick="switchMode('all')">الكل (صور وفيديوهات)</button>
+            <button class="mode-btn" id="tab-photos" onclick="switchMode('photos')">صور حقيقية فقط</button>
+            <button class="mode-btn" id="tab-videos" onclick="switchMode('videos')">فيديوهات حقيقية فقط</button>
+        </div>
+        
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="ابحث بالعربي أو الإنجليزي (مثال: طبيعة، cars، بحر، فضاء)..." onkeypress="handleEnter(event)">
+            <button class="search-btn" onclick="searchMedia()">بحث</button>
+        </div>
+
+        <div class="categories">
+            <button class="cat-btn" onclick="quickSearch('nature')">طبيعة</button>
+            <button class="cat-btn" onclick="quickSearch('ocean sea')">بحر وأمواج</button>
+            <button class="cat-btn" onclick="quickSearch('mountains')">جبال</button>
+            <button class="cat-btn" onclick="quickSearch('space stars')">فضاء ونجوم</button>
+            <button class="cat-btn" onclick="quickSearch('cars')">سيارات</button>
+            <button class="cat-btn" onclick="quickSearch('forest trees')">غابات وأشجار</button>
+            <button class="cat-btn" onclick="quickSearch('rain clouds')">مطر وسحب</button>
+            <button class="cat-btn" onclick="quickSearch('architecture mosque')">عمارة ومساجد</button>
+            <button class="cat-btn" onclick="quickSearch('animals wildlife')">حيوانات وطيور</button>
+        </div>
+
+        <div class="stats-bar" id="statsBar"></div>
+        <div class="gallery" id="gallery"></div>
+
+        <div class="load-more-container">
+            <button class="load-more-btn" id="loadMoreBtn" onclick="loadMore()">تحميل المزيد</button>
+        </div>
+    </div>
+
+    <div id="section-quran" style="display: none;">
+        <div class="quran-container">
+            <div class="license-banner">
+                ✅ <strong>مصدر مفتوح ومجاني للاستخدام الدعوي والمونتاج:</strong> يتم جلب النصوص والتلاوات الصوتية عبر واجهة <strong>AlQuran Cloud / EveryAyah API</strong> المفتوحة والمجانية بالكامل، وتمريرها عبر سيرفرك مباشرة لتعمل على تابلت الثانوية العامة بدون أي قيود أو حظر.
+            </div>
+
+            <div class="quran-controls-grid">
+                <div class="control-group">
+                    <label for="reciterSearch">🔍 تصفية القراء بالاسم:</label>
+                    <input type="text" id="reciterSearch" placeholder="اكتب اسم الشيخ (مثال: المنشاوي، الحصري، العفاسي...)" oninput="filterReciters()">
+                </div>
+
+                <div class="control-group">
+                    <label for="reciterSelect">🎙️ اختر القارئ (كل القراء المتاحين بالـ API):</label>
+                    <select id="reciterSelect" onchange="onReciterOrSurahChange()">
+                        <option value="">جاري تحميل قائمة القراء...</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label for="surahSelect">📜 اختر السورة (114 سورة):</label>
+                    <select id="surahSelect" onchange="onReciterOrSurahChange()">
+                        <option value="">جاري تحميل السور...</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="download-panel">
+                <h3>⬇️ خيارات التحميل المباشر (MP3)</h3>
+                <div class="range-row">
+                    <label>تحميل من الآية رقم:</label>
+                    <select id="fromAyahSelect"></select>
+                    <label>إلى الآية رقم:</label>
+                    <select id="toAyahSelect"></select>
+                    <button class="q-btn q-btn-emerald" id="btnDownloadRange" onclick="downloadAyahRange()">
+                        تحميل النطاق المحدد (ملف MP3 مدمج)
+                    </button>
+                </div>
+
+                <div class="action-btns-row">
+                    <button class="q-btn q-btn-blue" id="btnDownloadSelected" onclick="downloadSelectedAyahs()">
+                        تحميل الآيات المحددة بعلامة (✓) كملف MP3 واحد (<span id="selectedCount">0</span>)
+                    </button>
+                    <button class="q-btn q-btn-purple" id="btnDownloadFullSurah" onclick="downloadFullSurah()">
+                        تحميل السورة كاملة (MP3)
+                    </button>
+                    <button class="q-btn q-btn-amber" onclick="downloadSurahText()">
+                        تحميل نص السورة (ملف TXT)
+                    </button>
+                </div>
+
+                <div class="progress-status" id="quranProgress"></div>
+            </div>
+
+            <div class="ayah-list-header">
+                <div id="surahInfoTitle" style="font-weight: bold; font-size: 16px; color: #fff;">جاري تحميل الآيات...</div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="mini-btn mini-copy" onclick="toggleSelectAllAyahs(true)">تحديد كل الآيات</button>
+                    <button class="mini-btn mini-copy" onclick="toggleSelectAllAyahs(false)">إلغاء التحديد</button>
+                </div>
+            </div>
+
+            <div id="ayahsContainer"></div>
+
+            <div class="sticky-audio-player" id="stickyPlayerBox">
+                <span id="nowPlayingLabel" style="font-size: 14px; font-weight: bold; color: #10b981;">جاري التشغيل...</span>
+                <audio id="quranAudioPlayer" controls></audio>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW:', err));
+            });
+        }
+
+        let deferredInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const banner = document.getElementById('installBanner');
+            if (banner) banner.style.display = 'flex';
+        });
+
+        async function triggerPwaInstall() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                document.getElementById('installBanner').style.display = 'none';
+            }
+            deferredInstallPrompt = null;
+        }
+
+        window.addEventListener('appinstalled', () => {
+            const banner = document.getElementById('installBanner');
+            if (banner) banner.style.display = 'none';
+        });
+
+        let quranInitialized = false;
+
+        function switchMainSection(section) {
+            document.getElementById('nav-media').classList.remove('active');
+            document.getElementById('nav-quran').classList.remove('active');
+            document.getElementById('nav-' + section).classList.add('active');
+
+            if (section === 'media') {
+                document.getElementById('section-media').style.display = 'block';
+                document.getElementById('section-quran').style.display = 'none';
+            } else {
+                document.getElementById('section-media').style.display = 'none';
+                document.getElementById('section-quran').style.display = 'block';
+                if (!quranInitialized) {
+                    quranInitialized = true;
+                    initQuranSection();
+                }
+            }
+        }
+
+        let currentMode = 'all';
+        let currentQuery = 'nature';
+        let currentPage = 1;
+        let totalDisplayed = 0;
+
+        const BLOCKED_EN_REGEX = /\b(woman|women|girl|girls|female|females|lady|ladies|she|her|mother|mom|daughter|sister|queen|princess|goddess|bride|brides|wife|girlfriend|actress|dancer|dancing|bellydance|model|models|fashion|makeup|cosmetics|lipstick|beauty|bikini|swimsuit|swimwear|lingerie|underwear|bra|sexy|sensual|erotic|nude|naked|kiss|kissing|romance|romantic|couple|lovers|love|cleavage|thigh|legs|blonde|brunette|redhead|selfie|portrait|pinup|glamour|boudoir|seductive|flirt|intimate)\b/i;
+
+        const BLOCKED_AR_WORDS = [
+            'امراه', 'المراه', 'نساء', 'النساء', 'بنت', 'البنت', 'بنات', 'البنات',
+            'فتاه', 'الفتاه', 'فتيات', 'الفتيات', 'انثي', 'الانثي', 'اناث', 'الاناث',
+            'سيده', 'السيده', 'سيدات', 'السيدات', 'عروس', 'العروس', 'عروسه', 'العروسه',
+            'زوجه', 'الزوجه', 'ام', 'الام', 'اخت', 'الاخت', 'ملكه', 'الملكه', 'اميره', 'الاميره',
+            'عارضه', 'العارضه', 'ازياء', 'الازياء', 'مكياج', 'المكياج', 'تجميل', 'التجميل',
+            'جمال', 'الجمال', 'بكيني', 'مايوه', 'مثير', 'مثيره', 'عاري', 'عاريه',
+            'قبله', 'حب', 'الحب', 'رومانسي', 'رومانسيه', 'رقص', 'الرقص', 'راقصه',
+            'موضه', 'الموضه', 'فستان', 'شفاه', 'بورتريه', 'سيلفي', 'اغراء', 'فتنه', 'انوثه', 'حسناء', 'جميله'
+        ];
+
+        function proxyMediaUrl(url) {
+            if (!url) return '';
+            if (url.startsWith('/api/media')) return url;
+            return '/api/media?url=' + encodeURIComponent(url);
+        }
+
+        function normalizeArabic(str) {
+            return str
+                .replace(/[أإآ]/g, 'ا')
+                .replace(/ة/g, 'ه')
+                .replace(/ى/g, 'ي')
+                .toLowerCase();
+        }
+
+        function isSafeContent(text) {
+            if (!text) return true;
+            if (BLOCKED_EN_REGEX.test(text)) return false;
+
+            const norm = normalizeArabic(text);
+            for (const word of BLOCKED_AR_WORDS) {
+                const pattern = new RegExp('(^|[\\s,،.\\-_])' + word + '($|[\\s,،.\\-_])', 'i');
+                if (pattern.test(norm)) return false;
+            }
+            return true;
+        }
+
+        function detectLanguage(text) {
+            const arabicPattern = /[\u0600-\u06FF]/;
+            return arabicPattern.test(text) ? 'ar' : 'en';
+        }
+
+        function formatDuration(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return mins + ':' + (secs < 10 ? '0' : '') + secs;
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('tab-' + mode).classList.add('active');
+            currentPage = 1;
+            fetchMedia(currentQuery, currentPage, false);
+        }
+
+        async function fetchMedia(query = 'nature', page = 1, append = false) {
+            const gallery = document.getElementById('gallery');
+            const loadMoreBtn = document.getElementById('loadMoreBtn');
+            const statsBar = document.getElementById('statsBar');
+
+            if (!isSafeContent(query)) {
+                gallery.innerHTML = '<div class="warning-msg">تم حظر هذا البحث تلقائياً بناءً على إعدادات تصفية المحتوى ومنع صور النساء والفتنة. جرب البحث عن الطبيعة أو الفضاء أو السيارات.</div>';
+                statsBar.innerText = '';
+                loadMoreBtn.style.display = 'none';
+                return;
+            }
+
+            if (!append) {
+                gallery.innerHTML = '<p>جاري تحميل الصور والفيديوهات الحقيقية...</p>';
+                statsBar.innerText = '';
+                loadMoreBtn.style.display = 'none';
+                totalDisplayed = 0;
+            } else {
+                loadMoreBtn.disabled = true;
+                loadMoreBtn.innerText = 'جاري تحميل المزيد...';
+            }
+
+            const lang = detectLanguage(query);
+            const perPage = currentMode === 'all' ? 30 : 60;
+
+            const photoUrl = '/api/search?type=photo&q=' + encodeURIComponent(query) + '&lang=' + lang + '&per_page=' + perPage + '&page=' + page;
+            const videoUrl = '/api/search?type=video&q=' + encodeURIComponent(query) + '&lang=' + lang + '&per_page=' + perPage + '&page=' + page;
+
+            try {
+                let rawPhotos = [];
+                let rawVideos = [];
+                let hasMorePages = false;
+
+                if (currentMode === 'photos') {
+                    const res = await fetch(photoUrl);
+                    const data = await res.json();
+                    rawPhotos = data.hits || [];
+                    hasMorePages = (page * perPage) < (data.totalHits || 0);
+                } else if (currentMode === 'videos') {
+                    const res = await fetch(videoUrl);
+                    const data = await res.json();
+                    rawVideos = data.hits || [];
+                    hasMorePages = (page * perPage) < (data.totalHits || 0);
+                } else {
+                    const [photoRes, videoRes] = await Promise.allSettled([fetch(photoUrl), fetch(videoUrl)]);
+                    if (photoRes.status === 'fulfilled') {
+                        const pData = await photoRes.value.json();
+                        rawPhotos = pData.hits || [];
+                        if ((page * perPage) < (pData.totalHits || 0)) hasMorePages = true;
+                    }
+                    if (videoRes.status === 'fulfilled') {
+                        const vData = await videoRes.value.json();
+                        rawVideos = vData.hits || [];
+                        if ((page * perPage) < (vData.totalHits || 0)) hasMorePages = true;
+                    }
+                }
+
+                const cleanPhotos = rawPhotos
+                    .filter(p => isSafeContent(p.tags))
+                    .map(p => ({ type: 'photo', data: p }));
+
+                const cleanVideos = rawVideos
+                    .filter(v => isSafeContent(v.tags))
+                    .map(v => ({ type: 'video', data: v }));
+
+                const combinedItems = [];
+                let pIdx = 0;
+                let vIdx = 0;
+                while (pIdx < cleanPhotos.length || vIdx < cleanVideos.length) {
+                    if (pIdx < cleanPhotos.length) combinedItems.push(cleanPhotos[pIdx++]);
+                    if (pIdx < cleanPhotos.length) combinedItems.push(cleanPhotos[pIdx++]);
+                    if (vIdx < cleanVideos.length) combinedItems.push(cleanVideos[vIdx++]);
+                }
+
+                if (!append) gallery.innerHTML = '';
+
+                if (combinedItems.length === 0) {
+                    if (!append) gallery.innerHTML = '<p>لم يتم العثور على نتائج مطابقة بعد التصفية. جرب كلمة بحث أخرى.</p>';
+                    loadMoreBtn.style.display = 'none';
+                    return;
+                }
+
+                totalDisplayed += combinedItems.length;
+                statsBar.innerText = 'تم عرض ' + totalDisplayed + ' عنصر حقيقي ونظيف';
+
+                combinedItems.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+
+                    if (item.type === 'photo') {
+                        const photo = item.data;
+                        const safePreview = proxyMediaUrl(photo.webformatURL);
+                        const safeLarge = proxyMediaUrl(photo.largeImageURL);
+                        card.innerHTML =
+                            '<div class="media-wrapper">' +
+                                '<span class="badge photo-badge">صورة حقيقية</span>' +
+                                '<img src="' + safePreview + '" alt="' + photo.tags + '" loading="lazy">' +
+                            '</div>' +
+                            '<button class="download-btn" onclick="downloadMedia(this, \'' + safeLarge + '\', \'photo-' + photo.id + '.jpg\')">' +
+                                'تحميل الصورة (HD)' +
+                            '</button>';
+                    } else {
+                        const video = item.data;
+                        const vidFiles = video.videos || {};
+                        const previewObj = vidFiles.small || vidFiles.tiny || vidFiles.medium || {};
+                        const downloadObj = vidFiles.large || vidFiles.medium || vidFiles.small || {};
+                        const previewUrl = proxyMediaUrl(previewObj.url || '');
+                        const downloadUrl = proxyMediaUrl(downloadObj.url || previewObj.url || '');
+                        const posterUrl = proxyMediaUrl(previewObj.thumbnail || (vidFiles.medium && vidFiles.medium.thumbnail) || '');
+                        const durationText = video.duration ? ' • ' + formatDuration(video.duration) : '';
+
+                        card.innerHTML =
+                            '<div class="media-wrapper">' +
+                                '<span class="badge video-badge">فيديو حقيقي' + durationText + '</span>' +
+                                '<video src="' + previewUrl + '" ' + (posterUrl ? 'poster="' + posterUrl + '" preload="none"' : 'preload="metadata"') + ' controls playsinline></video>' +
+                            '</div>' +
+                            '<button class="download-btn video-dl-btn" onclick="downloadMedia(this, \'' + downloadUrl + '\', \'video-' + video.id + '.mp4\')">' +
+                                'تحميل الفيديو (MP4 HD)' +
+                            '</button>';
+                    }
+
+                    gallery.appendChild(card);
+                });
+
+                if (hasMorePages) {
+                    loadMoreBtn.style.display = 'inline-block';
+                    loadMoreBtn.disabled = false;
+                    loadMoreBtn.innerText = 'تحميل المزيد';
+                } else {
+                    loadMoreBtn.style.display = 'none';
+                }
+
+            } catch (error) {
+                if (!append) gallery.innerHTML = '<p>حدث خطأ في الاتصال. تأكد من الاتصال بالإنترنت.</p>';
+                loadMoreBtn.disabled = false;
+                loadMoreBtn.innerText = 'تحميل المزيد';
+            }
+        }
+
+        async function downloadMedia(btn, mediaUrl, fileName) {
+            const originalText = btn.innerText;
+            btn.innerText = 'جاري التحميل...';
+            btn.disabled = true;
+
+            try {
+                const response = await fetch(mediaUrl);
+                const blob = await response.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = fileName;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(blobUrl);
+            } catch (error) {
+                window.open(mediaUrl, '_blank');
+            } finally {
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        function searchMedia() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (query !== '') {
+                currentQuery = query;
+                currentPage = 1;
+                fetchMedia(currentQuery, currentPage, false);
+            }
+        }
+
+        function loadMore() {
+            currentPage++;
+            fetchMedia(currentQuery, currentPage, true);
+        }
+
+        function quickSearch(category) {
+            document.getElementById('searchInput').value = category;
+            currentQuery = category;
+            currentPage = 1;
+            fetchMedia(currentQuery, currentPage, false);
+        }
+
+        function handleEnter(event) {
+            if (event.key === 'Enter') searchMedia();
+        }
+
+        fetchMedia(currentQuery, currentPage, false);
+
+        /* =====================================================================
+           القسم الثاني: القرآن الكريم
+        ===================================================================== */
+        let allReciters = [];
+        let allSurahs = [];
+        let currentSurahData = null;
+        let selectedAyahNumbers = new Set();
+
+        async function initQuranSection() {
+            try {
+                const [recitersRes, surahsRes] = await Promise.all([
+                    fetch('/api/quran?action=reciters'),
+                    fetch('/api/quran?action=surahs')
+                ]);
+
+                const recitersJson = await recitersRes.json();
+                const surahsJson = await surahsRes.json();
+
+                allReciters = (recitersJson.data || []).filter(r => r.format === 'audio');
+                allSurahs = surahsJson.data || [];
+
+                populateRecitersDropdown(allReciters);
+                populateSurahsDropdown(allSurahs);
+
+                const reciterSelect = document.getElementById('reciterSelect');
+                const preferred = allReciters.find(r => r.identifier === 'ar.minshawi') ||
+                                  allReciters.find(r => r.identifier === 'ar.alafasy') ||
+                                  allReciters[0];
+                if (preferred) reciterSelect.value = preferred.identifier;
+
+                document.getElementById('surahSelect').value = '1';
+                await loadSurahAyahs();
+            } catch (err) {
+                document.getElementById('ayahsContainer').innerHTML =
+                    '<div class="warning-msg">تعذر تحميل بيانات القرآن الكريم. تأكد من الاتصال بالإنترنت.</div>';
+            }
+        }
+
+        function populateRecitersDropdown(list) {
+            const select = document.getElementById('reciterSelect');
+            const currentVal = select.value;
+            select.innerHTML = '';
+
+            list.forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = r.identifier;
+                const langTag = r.language === 'ar' ? 'عربي' : r.language;
+                opt.textContent = r.name + ' (' + r.englishName + ') [' + langTag + ']';
+                select.appendChild(opt);
+            });
+
+            if (currentVal && list.some(r => r.identifier === currentVal)) {
+                select.value = currentVal;
+            }
+        }
+
+        function filterReciters() {
+            const term = normalizeArabic(document.getElementById('reciterSearch').value.trim());
+            if (!term) {
+                populateRecitersDropdown(allReciters);
+                return;
+            }
+            const filtered = allReciters.filter(r =>
+                normalizeArabic(r.name).includes(term) ||
+                r.englishName.toLowerCase().includes(term) ||
+                r.identifier.toLowerCase().includes(term)
+            );
+            populateRecitersDropdown(filtered);
+            if (filtered.length > 0) loadSurahAyahs();
+        }
+
+        function populateSurahsDropdown(list) {
+            const select = document.getElementById('surahSelect');
+            select.innerHTML = '';
+            list.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.number;
+                opt.textContent = s.number + '. ' + s.name + ' (' + s.numberOfAyahs + ' آية)';
+                select.appendChild(opt);
+            });
+        }
+
+        function onReciterOrSurahChange() {
+            loadSurahAyahs();
+        }
+
+        async function loadSurahAyahs() {
+            const reciterId = document.getElementById('reciterSelect').value;
+            const surahNum = document.getElementById('surahSelect').value;
+            if (!reciterId || !surahNum) return;
+
+            const container = document.getElementById('ayahsContainer');
+            const infoTitle = document.getElementById('surahInfoTitle');
+            container.innerHTML = '<p style="text-align:center; color:#9ca3af;">جاري تحميل آيات السورة وتجهيز الصوت...</p>';
+            selectedAyahNumbers.clear();
+            updateSelectedCounter();
+
+            try {
+                const res = await fetch('/api/quran?action=surah&surah=' + surahNum + '&reciter=' + encodeURIComponent(reciterId));
+                const json = await res.json();
+
+                if (!json.data || json.data.length < 2) throw new Error('بيانات السورة غير مكتملة');
+
+                const textEdition = json.data[0];
+                const audioEdition = json.data[1];
+
+                const mergedAyahs = textEdition.ayahs.map((ayah, idx) => {
+                    const audioObj = audioEdition.ayahs[idx] || {};
+                    const rawAudioUrl = audioObj.audio || (audioObj.audioSecondary && audioObj.audioSecondary[0]) || '';
+                    return {
+                        number: ayah.number,
+                        numberInSurah: ayah.numberInSurah,
+                        text: ayah.text,
+                        audioUrl: proxyMediaUrl(rawAudioUrl)
+                    };
+                });
+
+                currentSurahData = {
+                    number: textEdition.number,
+                    name: textEdition.name,
+                    englishName: textEdition.englishName,
+                    reciterId: reciterId,
+                    ayahs: mergedAyahs
+                };
+
+                infoTitle.textContent = currentSurahData.name + ' — عدد الآيات: ' + mergedAyahs.length + ' آية';
+                populateAyahRangeSelectors(mergedAyahs.length);
+                renderAyahCards(mergedAyahs);
+            } catch (err) {
+                container.innerHTML = '<div class="warning-msg">حدث خطأ أثناء جلب الآيات. جرّب اختيار قارئ آخر أو أعد المحاولة.</div>';
+            }
+        }
+
+        function populateAyahRangeSelectors(totalAyahs) {
+            const fromSel = document.getElementById('fromAyahSelect');
+            const toSel = document.getElementById('toAyahSelect');
+            fromSel.innerHTML = '';
+            toSel.innerHTML = '';
+
+            for (let i = 1; i <= totalAyahs; i++) {
+                const opt1 = document.createElement('option');
+                opt1.value = i;
+                opt1.textContent = 'آية ' + i;
+                fromSel.appendChild(opt1);
+
+                const opt2 = document.createElement('option');
+                opt2.value = i;
+                opt2.textContent = 'آية ' + i;
+                toSel.appendChild(opt2);
+            }
+
+            fromSel.value = '1';
+            toSel.value = String(totalAyahs);
+        }
+
+        function renderAyahCards(ayahs) {
+            const container = document.getElementById('ayahsContainer');
+            container.innerHTML = '';
+
+            ayahs.forEach(ayah => {
+                const card = document.createElement('div');
+                card.className = 'ayah-card';
+                card.id = 'ayah-card-' + ayah.numberInSurah;
+
+                const safeFileName = 'surah-' + currentSurahData.number + '-ayah-' + ayah.numberInSurah + '.mp3';
+
+                card.innerHTML =
+                    '<div class="ayah-top">' +
+                        '<label class="ayah-num-badge" style="cursor:pointer;">' +
+                            '<input type="checkbox" onchange="toggleAyahSelection(' + ayah.numberInSurah + ', this.checked)">' +
+                            '<span>الآية (' + ayah.numberInSurah + ')</span>' +
+                        '</label>' +
+                        '<div class="ayah-actions">' +
+                            '<button class="mini-btn mini-play" onclick="playSingleAyah(' + ayah.numberInSurah + ')">▶️ استماع</button>' +
+                            '<button class="mini-btn mini-dl" onclick="downloadSingleAyah(this, \'' + ayah.audioUrl + '\', \'' + safeFileName + '\')">⬇️ تحميل الآية (MP3)</button>' +
+                            '<button class="mini-btn mini-copy" onclick="copyAyahText(' + ayah.numberInSurah + ', this)">📋 نسخ النص</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<p class="ayah-text">' + ayah.text + '</p>';
+                container.appendChild(card);
+            });
+        }
+
+        function toggleAyahSelection(ayahNum, isChecked) {
+            const card = document.getElementById('ayah-card-' + ayahNum);
+            if (isChecked) {
+                selectedAyahNumbers.add(ayahNum);
+                if (card) card.classList.add('selected');
+            } else {
+                selectedAyahNumbers.delete(ayahNum);
+                if (card) card.classList.remove('selected');
+            }
+            updateSelectedCounter();
+        }
+
+        function toggleSelectAllAyahs(selectAll) {
+            if (!currentSurahData) return;
+            currentSurahData.ayahs.forEach(a => {
+                const card = document.getElementById('ayah-card-' + a.numberInSurah);
+                const cb = card ? card.querySelector('input[type="checkbox"]') : null;
+                if (cb) cb.checked = selectAll;
+                toggleAyahSelection(a.numberInSurah, selectAll);
+            });
+        }
+
+        function updateSelectedCounter() {
+            document.getElementById('selectedCount').textContent = selectedAyahNumbers.size;
+        }
+
+        function playSingleAyah(ayahNum) {
+            if (!currentSurahData) return;
+            const ayah = currentSurahData.ayahs.find(a => a.numberInSurah === ayahNum);
+            if (!ayah || !ayah.audioUrl) return;
+
+            const box = document.getElementById('stickyPlayerBox');
+            const player = document.getElementById('quranAudioPlayer');
+            const label = document.getElementById('nowPlayingLabel');
+
+            box.style.display = 'flex';
+            label.textContent = currentSurahData.name + ' — آية ' + ayah.numberInSurah;
+            player.src = ayah.audioUrl;
+            player.play();
+        }
+
+        async function downloadSingleAyah(btn, url, fileName) {
+            if (!url) return alert('رابط الصوت غير متاح لهذه الآية.');
+            const orig = btn.innerText;
+            btn.innerText = 'جاري التحميل...';
+            btn.disabled = true;
+            try {
+                const res = await fetch(url);
+                const blob = await res.blob();
+                triggerBlobDownload(blob, fileName);
+            } catch (err) {
+                window.open(url, '_blank');
+            } finally {
+                btn.innerText = orig;
+                btn.disabled = false;
+            }
+        }
+
+        function copyAyahText(ayahNum, btn) {
+            if (!currentSurahData) return;
+            const ayah = currentSurahData.ayahs.find(a => a.numberInSurah === ayahNum);
+            if (!ayah) return;
+            const textToCopy = ayah.text + ' ﴿' + currentSurahData.name + ': ' + ayah.numberInSurah + '﴾';
+            navigator.clipboard.writeText(textToCopy);
+            const orig = btn.innerText;
+            btn.innerText = '✅ تم النسخ';
+            setTimeout(() => { btn.innerText = orig; }, 1500);
+        }
+
+        async function mergeAndDownloadAyahs(ayahObjects, outputFileName) {
+            if (!ayahObjects || ayahObjects.length === 0) {
+                alert('لا توجد آيات محددة للتحميل.');
+                return;
+            }
+
+            const statusBox = document.getElementById('quranProgress');
+            statusBox.style.display = 'block';
+            statusBox.style.color = '#34d399';
+
+            const buffers = [];
+            let totalBytes = 0;
+
+            try {
+                for (let i = 0; i < ayahObjects.length; i++) {
+                    const a = ayahObjects[i];
+                    statusBox.textContent = '⏳ جاري جلب ودمج الآية (' + a.numberInSurah + ') — (' + (i + 1) + ' من ' + ayahObjects.length + ')...';
+                    const res = await fetch(a.audioUrl);
+                    if (!res.ok) throw new Error('فشل تحميل الآية ' + a.numberInSurah);
+                    const arrBuf = await res.arrayBuffer();
+                    buffers.push(new Uint8Array(arrBuf));
+                    totalBytes += arrBuf.byteLength;
+                }
+
+                statusBox.textContent = '⚙️ جاري تجميع ملف الـ MP3 النهائي...';
+                const merged = new Uint8Array(totalBytes);
+                let offset = 0;
+                for (const buf of buffers) {
+                    merged.set(buf, offset);
+                    offset += buf.byteLength;
+                }
+
+                const finalBlob = new Blob([merged], { type: 'audio/mpeg' });
+                triggerBlobDownload(finalBlob, outputFileName);
+
+                statusBox.textContent = '✅ تم تحميل الملف بنجاح (' + ayahObjects.length + ' آية): ' + outputFileName;
+            } catch (err) {
+                statusBox.style.color = '#fca5a5';
+                statusBox.textContent = '❌ حدث خطأ أثناء التحميل: ' + err.message;
+            }
+        }
+
+        function downloadAyahRange() {
+            if (!currentSurahData) return;
+            const fromNum = parseInt(document.getElementById('fromAyahSelect').value, 10);
+            const toNum = parseInt(document.getElementById('toAyahSelect').value, 10);
+
+            if (fromNum > toNum) {
+                alert('رقم آية البداية يجب أن يكون أصغر من أو يساوي رقم آية النهاية.');
+                return;
+            }
+
+            const subset = currentSurahData.ayahs.filter(a => a.numberInSurah >= fromNum && a.numberInSurah <= toNum);
+            const fileName = 'surah-' + currentSurahData.number + '-ayah-' + fromNum + '-to-' + toNum + '.mp3';
+            mergeAndDownloadAyahs(subset, fileName);
+        }
+
+        function downloadSelectedAyahs() {
+            if (!currentSurahData) return;
+            if (selectedAyahNumbers.size === 0) {
+                alert('حدد آية واحدة على الأقل بعلامة (✓) بجانب رقم الآية.');
+                return;
+            }
+            const sortedNums = Array.from(selectedAyahNumbers).sort((a, b) => a - b);
+            const subset = sortedNums.map(n => currentSurahData.ayahs.find(a => a.numberInSurah === n)).filter(Boolean);
+            const fileName = 'surah-' + currentSurahData.number + '-selected-' + sortedNums.length + '-ayahs.mp3';
+            mergeAndDownloadAyahs(subset, fileName);
+        }
+
+        function downloadFullSurah() {
+            if (!currentSurahData) return;
+            const fileName = 'surah-' + currentSurahData.number + '-full.mp3';
+            mergeAndDownloadAyahs(currentSurahData.ayahs, fileName);
+        }
+
+        function downloadSurahText() {
+            if (!currentSurahData) return;
+            const lines = currentSurahData.ayahs.map(a => '(' + a.numberInSurah + ') ' + a.text);
+            const content = currentSurahData.name + '\n====================================\n\n' + lines.join('\n\n');
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            triggerBlobDownload(blob, 'surah-' + currentSurahData.number + '-text.txt');
+        }
+
+        function triggerBlobDownload(blob, fileName) {
+            const blobUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(blobUrl);
+        }
+    </script>
+</body>
+</html>
