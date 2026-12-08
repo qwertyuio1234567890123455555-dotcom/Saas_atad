@@ -1,4 +1,4 @@
-const CACHE_NAME = 'media-quran-studio-vercel-v1';
+const CACHE_NAME = 'saad-atad-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
