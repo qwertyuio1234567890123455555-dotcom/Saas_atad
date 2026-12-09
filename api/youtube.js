@@ -12,6 +12,12 @@ const INVIDIOUS_INSTANCES = [
   'https://yewtu.be'
 ];
 
+const COBALT_INSTANCES = [
+  'https://api.cobalt.tools',
+  'https://cobalt-api.kwiatekmiki.com',
+  'https://cobalt.api.timelessnesses.me'
+];
+
 function formatDuration(sec) {
   if (!sec || isNaN(sec)) return '';
   const h = Math.floor(sec / 3600);
@@ -21,7 +27,7 @@ function formatDuration(sec) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-async function fetchWithTimeout(url, options = {}, ms = 5500) {
+async function fetchWithTimeout(url, options = {}, ms = 6000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
@@ -40,7 +46,7 @@ async function scrapeYouTubeSearch(query) {
         'Accept-Language': 'ar,en;q=0.9'
       }
     },
-    6500
+    7000
   );
   const html = await ytHtmlRes.text();
   const match = html.match(/var ytInitialData = (\{.*?\});<\/script>/);
@@ -52,12 +58,20 @@ async function scrapeYouTubeSearch(query) {
   for (const entry of contents) {
     const vr = entry.videoRenderer;
     if (!vr || !vr.videoId) continue;
+
+    // Extract full description snippet runs
+    const descRuns = vr.detailedMetadataSnippets?.[0]?.snippetText?.runs || vr.descriptionSnippet?.runs || [];
+    const description = descRuns.map(r => r.text).join('') || '';
+    const views = vr.viewCountText?.simpleText || vr.shortViewCountText?.simpleText || '';
+
     items.push({
       videoId: vr.videoId,
       title: vr.title?.runs?.[0]?.text || 'فيديو يوتيوب',
       channelName: vr.ownerText?.runs?.[0]?.text || 'قناة يوتيوب',
       channelId: vr.ownerText?.runs?.[0]?.navigationEndpoint?.browseEndpoint?.browseId || vr.ownerText?.runs?.[0]?.text || vr.videoId,
-      duration: vr.lengthText?.simpleText || ''
+      duration: vr.lengthText?.simpleText || '',
+      views,
+      description
     });
     if (items.length >= 24) break;
   }
@@ -65,13 +79,17 @@ async function scrapeYouTubeSearch(query) {
 }
 
 export default async function handler(req, res) {
-  const { action = 'search', q = '', id = '', name = '', type = 'video', download = '0' } = req.query;
+  const { action = 'search', q = '', id = '', name = '', type = 'video', filename = 'video' } = req.query;
   res.setHeader('Access-Control-Allow-Origin', '*');
 
+  // Full High-Quality Thumbnail Proxy
   if (action === 'thumb') {
     if (!id) return res.status(400).send('Missing id');
     try {
-      const thumbRes = await fetchWithTimeout(`https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`, {}, 4000);
+      let thumbRes = await fetchWithTimeout(`https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`, {}, 4500);
+      if (!thumbRes.ok) {
+        thumbRes = await fetchWithTimeout(`https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`, {}, 4500);
+      }
       res.setHeader('Content-Type', 'image/jpeg');
       res.setHeader('Cache-Control', 'public, max-age=86400');
       const buf = Buffer.from(await thumbRes.arrayBuffer());
@@ -81,10 +99,10 @@ export default async function handler(req, res) {
     }
   }
 
+  // Channel Videos Endpoint
   if (action === 'channel') {
     const channelQuery = name ? `${name}` : `${id}`;
     try {
-      // Try Piped channel endpoint if ID looks like UC...
       if (id && id.startsWith('UC')) {
         for (const host of PIPED_INSTANCES) {
           try {
@@ -99,14 +117,15 @@ export default async function handler(req, res) {
                 title: v.title || 'فيديو',
                 channelName: data.name || name || 'القناة',
                 channelId: id,
-                duration: formatDuration(v.duration)
+                duration: formatDuration(v.duration),
+                views: v.views ? `${v.views.toLocaleString()} مشاهدة` : '',
+                description: v.shortDescription || ''
               }))
               .filter(v => v.videoId);
             if (items.length > 0) return res.status(200).json({ items });
           } catch {}
         }
       }
-      // Fallback: search videos by channel name
       const items = await scrapeYouTubeSearch(channelQuery);
       return res.status(200).json({ items });
     } catch {
@@ -114,11 +133,11 @@ export default async function handler(req, res) {
     }
   }
 
+  // Search Videos & Shorts Endpoint
   if (action === 'search') {
     if (!q.trim()) return res.status(200).json({ items: [] });
     const searchQuery = type === 'shorts' ? `${q} #shorts` : q;
 
-    // 1. Direct YouTube initialData (Fastest & most reliable)
     try {
       const items = await scrapeYouTubeSearch(searchQuery);
       if (items.length > 0) {
@@ -126,7 +145,6 @@ export default async function handler(req, res) {
       }
     } catch {}
 
-    // 2. Piped Fallback
     for (const host of PIPED_INSTANCES) {
       try {
         const r = await fetchWithTimeout(`${host}/search?q=${encodeURIComponent(searchQuery)}&filter=videos`);
@@ -140,7 +158,9 @@ export default async function handler(req, res) {
             title: v.title || 'بدون عنوان',
             channelName: v.uploaderName || 'قناة يوتيوب',
             channelId: v.uploaderUrl?.split('/').pop() || v.uploaderName || 'unknown',
-            duration: formatDuration(v.duration)
+            duration: formatDuration(v.duration),
+            views: v.views ? `${v.views.toLocaleString()} مشاهدة` : '',
+            description: v.shortDescription || ''
           }))
           .filter(v => v.videoId);
         if (items.length > 0) return res.status(200).json({ items });
@@ -150,24 +170,104 @@ export default async function handler(req, res) {
     return res.status(502).json({ items: [] });
   }
 
-  if (action === 'stream') {
+  // Direct 360p MP4 Offline Download Endpoint (Streams directly with Content-Disposition attachment)
+  if (action === 'download360') {
     if (!id) return res.status(400).send('Missing video id');
-    let directStreamUrl = null;
-    for (const host of PIPED_INSTANCES) {
+    let directMp4Url = null;
+
+    // 1. Try Cobalt API instances for 360p direct MP4
+    for (const host of COBALT_INSTANCES) {
       try {
-        const r = await fetchWithTimeout(`${host}/streams/${encodeURIComponent(id)}`);
+        const r = await fetchWithTimeout(
+          `${host}/`,
+          {
+            method: 'POST',
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              url: `https://www.youtube.com/watch?v=${id}`,
+              videoQuality: '360',
+              filenameStyle: 'basic'
+            })
+          },
+          6000
+        );
         if (!r.ok) continue;
-        const info = await r.json();
-        const streams = (info.videoStreams || []).filter(s => !s.videoOnly && s.format === 'MPEG_4');
-        const chosen = streams.find(s => s.quality === '360p') || streams[0];
-        if (chosen && chosen.url) {
-          directStreamUrl = chosen.url;
+        const data = await r.json();
+        if (data && data.url) {
+          directMp4Url = data.url;
           break;
         }
       } catch {}
     }
-    if (!directStreamUrl) return res.status(502).send('Stream unavailable');
-    return res.redirect(302, directStreamUrl);
+
+    // 2. Try Piped 360p muxed MP4
+    if (!directMp4Url) {
+      for (const host of PIPED_INSTANCES) {
+        try {
+          const r = await fetchWithTimeout(`${host}/streams/${encodeURIComponent(id)}`);
+          if (!r.ok) continue;
+          const info = await r.json();
+          const streams = (info.videoStreams || []).filter(s => !s.videoOnly && s.format === 'MPEG_4');
+          const chosen = streams.find(s => s.quality === '360p') || streams[0];
+          if (chosen && chosen.url) {
+            directMp4Url = chosen.url;
+            break;
+          }
+        } catch {}
+      }
+    }
+
+    // 3. Try Invidious 360p muxed MP4
+    if (!directMp4Url) {
+      for (const host of INVIDIOUS_INSTANCES) {
+        try {
+          const r = await fetchWithTimeout(`${host}/api/v1/videos/${encodeURIComponent(id)}`);
+          if (!r.ok) continue;
+          const info = await r.json();
+          const formats = info.formatStreams || [];
+          const mp4 = formats.find(f => f.container === 'mp4' && f.qualityLabel === '360p') || formats[0];
+          if (mp4 && mp4.url) {
+            directMp4Url = mp4.url;
+            break;
+          }
+        } catch {}
+      }
+    }
+
+    if (!directMp4Url) {
+      return res.status(204).end();
+    }
+
+    try {
+      const videoRes = await fetch(directMp4Url, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+      });
+
+      const safeFile = encodeURIComponent(`${filename}-360p.mp4`);
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Content-Disposition', `attachment; filename="video-360p.mp4"; filename*=UTF-8''${safeFile}`);
+      if (videoRes.headers.get('content-length')) {
+        res.setHeader('Content-Length', videoRes.headers.get('content-length'));
+      }
+
+      if (videoRes.body) {
+        const reader = videoRes.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(Buffer.from(value));
+        }
+        return res.end();
+      } else {
+        const buf = Buffer.from(await videoRes.arrayBuffer());
+        return res.send(buf);
+      }
+    } catch {
+      return res.status(204).end();
+    }
   }
 
   return res.status(400).json({ error: 'Invalid action' });
