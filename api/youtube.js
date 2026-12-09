@@ -1,13 +1,11 @@
-const streamCache = new Map();
-const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
-const CHUNK_SIZE = 2 * 1024 * 1024; // 2MB per range slice for Vercel stability
+const CHUNK_SIZE = 2 * 1024 * 1024; // 2MB per chunk for fast Vercel streaming
 
 const PIPED_INSTANCES = [
   'https://api.piped.private.coffee',
   'https://pipedapi.kavin.rocks',
-  'https://pipedapi.nosebs.ru',
   'https://pipedapi.adminforge.de',
-  'https://pipedapi.smnz.de'
+  'https://pipedapi.smnz.de',
+  'https://pipedapi.drgns.space'
 ];
 
 const INVIDIOUS_INSTANCES = [
@@ -19,26 +17,81 @@ const INVIDIOUS_INSTANCES = [
 ];
 
 const COBALT_INSTANCES = [
-  'https://api.cobalt.tools',
   'https://cobalt-api.kwiatekmiki.com',
-  'https://cobalt.api.timelessnesses.me'
+  'https://cobalt.api.timelessnesses.me',
+  'https://api.cobalt.best',
+  'https://cobalt.canine.tools'
 ];
 
-function getCachedStream(videoId) {
-  const entry = streamCache.get(videoId);
-  if (!entry) return null;
-  if (Date.now() - entry.ts > CACHE_TTL_MS) {
-    streamCache.delete(videoId);
-    return null;
+const INNERTUBE_CLIENTS = [
+  {
+    name: 'ANDROID_VR',
+    userAgent: 'com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+    referer: '',
+    context: {
+      client: {
+        clientName: 'ANDROID_VR',
+        clientVersion: '1.60.19',
+        androidSdkVersion: 32,
+        deviceMake: 'Oculus',
+        deviceModel: 'Quest 3',
+        osName: 'Android',
+        osVersion: '12L',
+        hl: 'ar',
+        gl: 'EG'
+      }
+    }
+  },
+  {
+    name: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+    referer: 'https://www.youtube.com/',
+    context: {
+      client: {
+        clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
+        clientVersion: '2.0',
+        hl: 'ar',
+        gl: 'EG'
+      },
+      thirdParty: {
+        embedUrl: 'https://www.youtube.com/'
+      }
+    }
+  },
+  {
+    name: 'WEB_EMBEDDED_PLAYER',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+    referer: 'https://www.youtube.com/',
+    context: {
+      client: {
+        clientName: 'WEB_EMBEDDED_PLAYER',
+        clientVersion: '1.20260101.01.00',
+        hl: 'ar',
+        gl: 'EG'
+      },
+      thirdParty: {
+        embedUrl: 'https://www.youtube.com/'
+      }
+    }
   }
-  return entry;
+];
+
+function encodeStreamToken(payload) {
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 }
 
-function setCachedStream(videoId, url, userAgent = 'Mozilla/5.0') {
-  streamCache.set(videoId, { url, userAgent, ts: Date.now() });
+function decodeStreamToken(token) {
+  try {
+    if (!token) return null;
+    const obj = JSON.parse(Buffer.from(String(token), 'base64url').toString('utf8'));
+    if (obj && typeof obj.u === 'string' && obj.u.startsWith('https://')) {
+      return obj;
+    }
+  } catch {}
+  return null;
 }
 
-async function fetchTimeout(url, options = {}, ms = 4500) {
+async function fetchTimeout(url, options = {}, ms = 5000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
@@ -48,24 +101,24 @@ async function fetchTimeout(url, options = {}, ms = 4500) {
   }
 }
 
-// Verify that a candidate URL actually serves video bytes and not an HTML bot page
-async function verifyVideoCandidate(url, userAgent = 'Mozilla/5.0') {
+// Verify candidate URL actually returns playable video bytes (rejects HTML bot challenges)
+async function verifyVideoCandidate(url, userAgent = 'Mozilla/5.0', referer = '') {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4000);
+  const timer = setTimeout(() => controller.abort(), 4500);
   try {
-    const r = await fetch(url, {
-      headers: {
-        'User-Agent': userAgent,
-        'Range': 'bytes=0-1023'
-      },
-      signal: controller.signal
-    });
+    const headers = {
+      'User-Agent': userAgent,
+      'Range': 'bytes=0-1023'
+    };
+    if (referer) headers['Referer'] = referer;
+
+    const r = await fetch(url, { headers, signal: controller.signal });
     const ct = (r.headers.get('content-type') || '').toLowerCase();
     if ((r.status === 200 || r.status === 206) && !ct.includes('text/html') && !ct.includes('application/json')) {
       controller.abort();
-      return { url, userAgent };
+      return { url, userAgent, referer };
     }
-    throw new Error('Not a playable video stream');
+    throw new Error('Rejected non-video response');
   } finally {
     clearTimeout(timer);
   }
@@ -111,22 +164,89 @@ async function scrapeYouTubeSearch(query) {
   return items;
 }
 
-// Multi-Method Parallel Stream Resolver
+// Resolve direct playable MP4 from 5 independent backends concurrently
 async function resolvePlayableMp4(videoId) {
-  const cached = getCachedStream(videoId);
-  if (cached) return cached;
-
   const tasks = [];
 
-  // Method 1: Invidious local=true direct server-proxied stream (itag 18 = 360p MP4)
-  for (const host of INVIDIOUS_INSTANCES) {
+  // 1. Loader.to / OceanSaver Residential Proxy Backend (bypasses datacenter IP bans)
+  tasks.push((async () => {
+    const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+    const initUrl = `https://ab.cococococ.com/ajax/download.php?copyright=0&format=360&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`;
+    const r = await fetchTimeout(
+      initUrl,
+      {
+        headers: {
+          'User-Agent': ua,
+          'Referer': 'https://en.loader.to/',
+          'Origin': 'https://en.loader.to'
+        }
+      },
+      4500
+    );
+    if (!r.ok) throw new Error('Loader init failed');
+    const data = await r.json();
+    if (data && data.download_url) {
+      return await verifyVideoCandidate(data.download_url, ua);
+    }
+    if (data && data.progress_url) {
+      for (let i = 0; i < 8; i++) {
+        await new Promise(res => setTimeout(res, 750));
+        const pr = await fetchTimeout(
+          data.progress_url,
+          { headers: { 'User-Agent': ua, 'Referer': 'https://en.loader.to/' } },
+          3000
+        );
+        if (!pr.ok) continue;
+        const pdata = await pr.json();
+        if (pdata && pdata.download_url) {
+          return await verifyVideoCandidate(pdata.download_url, ua);
+        }
+      }
+    }
+    throw new Error('Loader timeout');
+  })());
+
+  // 2. YouTube InnerTube Players (ANDROID_VR, TVHTML5, WEB_EMBEDDED)
+  for (const clientCfg of INNERTUBE_CLIENTS) {
     tasks.push((async () => {
-      const candidate = `${host}/latest_version?id=${encodeURIComponent(videoId)}&itag=18&local=true`;
-      return await verifyVideoCandidate(candidate);
+      const headers = {
+        'Content-Type': 'application/json',
+        'User-Agent': clientCfg.userAgent
+      };
+      if (clientCfg.referer) {
+        headers['Referer'] = clientCfg.referer;
+        headers['Origin'] = 'https://www.youtube.com';
+      }
+      const r = await fetchTimeout(
+        'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            videoId,
+            context: clientCfg.context,
+            playbackContext: {
+              contentPlaybackContext: { html5Preference: 'HTML5_PREF_WANTS' }
+            },
+            contentCheckOk: true,
+            racyCheckOk: true
+          })
+        },
+        4500
+      );
+      if (!r.ok) throw new Error('InnerTube HTTP ' + r.status);
+      const data = await r.json();
+      const formats = data?.streamingData?.formats || [];
+      const mp4 =
+        formats.find(f => f.itag === 18 && f.url) ||
+        formats.find(f => f.url && (f.mimeType || '').includes('video/mp4')) ||
+        formats.find(f => f.url);
+      if (!mp4 || !mp4.url) throw new Error('No InnerTube URL');
+      return await verifyVideoCandidate(mp4.url, clientCfg.userAgent, clientCfg.referer);
     })());
   }
 
-  // Method 2: Piped API 360p MP4 stream
+  // 3. Piped API Pool
   for (const host of PIPED_INSTANCES) {
     tasks.push((async () => {
       const r = await fetchTimeout(`${host}/streams/${encodeURIComponent(videoId)}`, {}, 4500);
@@ -139,32 +259,15 @@ async function resolvePlayableMp4(videoId) {
     })());
   }
 
-  // Method 3: OceanSaver / Loader Residential-Proxy Resolver
-  tasks.push((async () => {
-    const r = await fetchTimeout(
-      `https://p.oceansaver.in/ajax/download.php?copyright=0&format=360&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`,
-      { headers: { 'User-Agent': 'Mozilla/5.0' } },
-      4500
-    );
-    if (!r.ok) throw new Error('OceanSaver init failed');
-    const data = await r.json();
-    if (data && data.download_url) {
-      return await verifyVideoCandidate(data.download_url);
-    }
-    if (data && data.progress_url) {
-      for (let i = 0; i < 4; i++) {
-        await new Promise(res => setTimeout(res, 900));
-        const pr = await fetchTimeout(data.progress_url, {}, 3000);
-        const pdata = await pr.json();
-        if (pdata && pdata.download_url) {
-          return await verifyVideoCandidate(pdata.download_url);
-        }
-      }
-    }
-    throw new Error('OceanSaver timeout');
-  })());
+  // 4. Invidious API & local=true Pool
+  for (const host of INVIDIOUS_INSTANCES) {
+    tasks.push((async () => {
+      const candidate = `${host}/latest_version?id=${encodeURIComponent(videoId)}&itag=18&local=true`;
+      return await verifyVideoCandidate(candidate);
+    })());
+  }
 
-  // Method 4: Cobalt API Instances
+  // 5. Cobalt Community Mirrors
   for (const host of COBALT_INSTANCES) {
     tasks.push((async () => {
       const r = await fetchTimeout(
@@ -187,69 +290,15 @@ async function resolvePlayableMp4(videoId) {
     })());
   }
 
-  // Method 5: InnerTube Embedded & iOS Clients
-  tasks.push((async () => {
-    const ua = 'com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)';
-    const r = await fetchTimeout(
-      'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'User-Agent': ua },
-        body: JSON.stringify({
-          videoId,
-          context: {
-            client: {
-              clientName: 'IOS',
-              clientVersion: '19.29.1',
-              deviceMake: 'Apple',
-              deviceModel: 'iPhone16,2',
-              osName: 'iOS',
-              osVersion: '17.5.1',
-              hl: 'ar',
-              gl: 'EG'
-            }
-          }
-        })
-      },
-      4500
-    );
-    if (!r.ok) throw new Error('InnerTube error');
-    const data = await r.json();
-    const formats = data?.streamingData?.formats || [];
-    const mp4 = formats.find(f => f.itag === 18 && f.url) || formats.find(f => f.url);
-    if (!mp4 || !mp4.url) throw new Error('No InnerTube url');
-    return await verifyVideoCandidate(mp4.url, ua);
-  })());
-
   try {
-    const winner = await Promise.any(tasks);
-    setCachedStream(videoId, winner.url, winner.userAgent);
-    return winner;
+    return await Promise.any(tasks);
   } catch {
     return null;
   }
 }
 
-// Dailymotion Fallback Search & Direct MP4 Stream
-async function resolveDailymotionFallback(queryTitle) {
-  const searchRes = await fetchTimeout(
-    `https://api.dailymotion.com/videos?search=${encodeURIComponent(queryTitle)}&limit=1&fields=id,title`,
-    {},
-    4500
-  );
-  const sdata = await searchRes.json();
-  const dmId = sdata?.list?.[0]?.id;
-  if (!dmId) return null;
-
-  const metaRes = await fetchTimeout(`https://www.dailymotion.com/player/metadata/video/${dmId}`, {}, 4500);
-  const meta = await metaRes.json();
-  const autoUrl = meta?.qualities?.auto?.[0]?.url;
-  if (!autoUrl) return null;
-  return { dmId, url: autoUrl };
-}
-
 export default async function handler(req, res) {
-  const { action = 'search', q = '', id = '', name = '', type = 'video', download = '0', fname = '' } = req.query;
+  const { action = 'search', q = '', id = '', name = '', type = 'video', download = '0', fname = '', token = '' } = req.query;
   res.setHeader('Access-Control-Allow-Origin', '*');
 
   // 1. Thumbnail Proxy
@@ -292,34 +341,48 @@ export default async function handler(req, res) {
     }
   }
 
-  // 4. Dailymotion Alternative Search Endpoint
-  if (action === 'alt_search') {
-    try {
-      const dm = await resolveDailymotionFallback(q || 'علوم');
-      if (!dm) return res.status(404).json({ error: 'Not found' });
-      return res.status(200).json({ dmId: dm.dmId });
-    } catch {
-      return res.status(502).json({ error: 'Alt search failed' });
+  // 4. Prepare Step: Resolves stream URL quickly & returns stateless token for instant playback/download
+  if (action === 'prepare') {
+    if (!id) return res.status(400).json({ ok: false, error: 'Missing id' });
+    const resolved = await resolvePlayableMp4(id);
+    if (!resolved || !resolved.url) {
+      return res.status(200).json({ ok: false });
     }
+    const streamToken = encodeStreamToken({
+      u: resolved.url,
+      a: resolved.userAgent || 'Mozilla/5.0',
+      r: resolved.referer || ''
+    });
+    return res.status(200).json({ ok: true, token: streamToken });
   }
 
-  // 5. Direct Video Stream (2MB Chunked Range Streaming) & Download Proxy
+  // 5. Play / Download Proxy (Uses stateless token so every 2MB chunk & download starts immediately)
   if (action === 'play' || action === 'download360') {
-    if (!id) return res.status(400).send('Missing video id');
-    const resolved = await resolvePlayableMp4(id);
+    if (!id && !token) return res.status(400).send('Missing video id');
 
-    if (!resolved || !resolved.url) {
+    let target = decodeStreamToken(token);
+    if (!target && id) {
+      const resolved = await resolvePlayableMp4(id);
+      if (resolved && resolved.url) {
+        target = { u: resolved.url, a: resolved.userAgent || 'Mozilla/5.0', r: resolved.referer || '' };
+      }
+    }
+
+    if (!target || !target.u) {
       return res.status(502).send('Stream unavailable');
     }
 
     try {
       const isDownload = download === '1' || action === 'download360';
+      const baseHeaders = { 'User-Agent': target.a };
+      if (target.r) baseHeaders['Referer'] = target.r;
 
       if (isDownload) {
-        const videoRes = await fetch(resolved.url, {
-          headers: { 'User-Agent': resolved.userAgent }
-        });
-        const safeAscii = String(fname || `saad-yt-${id}-${Date.now()}.mp4`).replace(/[^a-zA-Z0-9._-]/g, '_');
+        const videoRes = await fetch(target.u, { headers: baseHeaders });
+        if (!videoRes.ok && videoRes.status !== 206) {
+          return res.status(502).send('Download upstream rejected');
+        }
+        const safeAscii = String(fname || `saad-yt-${id || 'video'}-${Date.now()}.mp4`).replace(/[^a-zA-Z0-9._-]/g, '_');
         res.setHeader('Content-Type', 'video/mp4');
         res.setHeader('Content-Disposition', `attachment; filename="${safeAscii}"`);
         if (videoRes.headers.get('content-length')) {
@@ -338,22 +401,21 @@ export default async function handler(req, res) {
         return res.send(Buffer.from(await videoRes.arrayBuffer()));
       }
 
-      // Chunked 2MB Range Streaming so HTML5 <video> plays instantly without Vercel 10s timeout
+      // Chunked 2MB Range Streaming for instant HTML5 <video> playback
       const rangeHeader = req.headers.range || 'bytes=0-';
       const rangeMatch = rangeHeader.match(/bytes=(\d+)-(\d*)/);
       const start = rangeMatch ? parseInt(rangeMatch[1], 10) : 0;
       const requestedEnd = rangeMatch && rangeMatch[2] ? parseInt(rangeMatch[2], 10) : start + CHUNK_SIZE - 1;
       const cappedEnd = Math.min(requestedEnd, start + CHUNK_SIZE - 1);
 
-      const videoRes = await fetch(resolved.url, {
+      const videoRes = await fetch(target.u, {
         headers: {
-          'User-Agent': resolved.userAgent,
+          ...baseHeaders,
           'Range': `bytes=${start}-${cappedEnd}`
         }
       });
 
       if (!videoRes.ok && videoRes.status !== 206) {
-        streamCache.delete(id);
         return res.status(502).send('Upstream stream rejected');
       }
 
@@ -381,7 +443,6 @@ export default async function handler(req, res) {
         return res.send(buf);
       }
     } catch {
-      streamCache.delete(id);
       return res.status(502).send('Stream pipe error');
     }
   }
