@@ -46,7 +46,6 @@
     }
     .tab-section.active { display: flex; }
 
-    /* Scrollable Containers Fix for Mobile & School Tablet */
     .scroll-area {
       flex: 1;
       min-height: 0;
@@ -139,7 +138,7 @@
     .btn-green { background: var(--accent); color: #052e16; }
     .btn-red { background: var(--danger); color: #fff; }
 
-    /* YouTube Cards - Full Tablet Width Single Column */
+    /* YouTube Cards - Full Tablet Width */
     .yt-list {
       display: flex;
       flex-direction: column;
@@ -216,7 +215,6 @@
       font-size: 12px;
       font-weight: 600;
     }
-    /* Description Box with Mini Thumbnail + Direct Download Button inside */
     .yt-desc-box {
       background: rgba(15, 23, 42, 0.85);
       border: 1px solid #334155;
@@ -274,7 +272,7 @@
     }
     .chip.active { background: var(--primary); color: #0f172a; font-weight: 800; border-color: var(--primary); }
 
-    /* Long Video Player Box (Direct Proxy HTML5 Video + Embed Fallback) */
+    /* Video Player Box */
     .yt-player-wrap {
       display: none;
       flex-direction: column;
@@ -298,6 +296,19 @@
       border: 0;
       background: #000;
     }
+    .yt-player-status {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      color: #38bdf8;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: none;
+      z-index: 5;
+    }
     .yt-player-info {
       padding: 10px;
       background: #0f172a;
@@ -308,7 +319,7 @@
       gap: 8px;
     }
 
-    /* Vertical Shorts Feed (Direct Proxy Video + Embed Fallback) */
+    /* Vertical Shorts Feed */
     .shorts-feed {
       display: none;
       flex-direction: column;
@@ -357,7 +368,7 @@
     .short-overlay-title { font-size: 14px; font-weight: 700; color: #fff; }
     .short-overlay-ch { font-size: 12px; color: var(--primary); margin-top: 4px; cursor: pointer; text-decoration: underline; }
 
-    /* Media Grid - Full Tablet Width Single Column + Huge Clear Download Button */
+    /* Media Grid - Full Tablet Width */
     .media-grid {
       display: flex;
       flex-direction: column;
@@ -392,7 +403,7 @@
       background: #1e293b;
     }
 
-    /* Quran Section (With Play + Direct MP3 Download Button per Surah) */
+    /* Quran Section */
     .surah-list {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
@@ -439,11 +450,9 @@
         <button class="chip" id="chip-channel" style="display:none;" onclick="setYTMode('channel')">👤 صفحة القناة</button>
       </div>
 
-      <!-- Direct HTML5 Video Player Box (Works on School Tablet!) -->
+      <!-- Direct HTML5 Video Player Box -->
       <div id="ytPlayerWrap" class="yt-player-wrap">
-        <div class="yt-video-box" id="ytPlayerContainer">
-          <video id="ytDirectVideo" controls playsinline preload="metadata"></video>
-        </div>
+        <div class="yt-video-box" id="ytPlayerContainer"></div>
         <div class="yt-player-info">
           <div style="flex:1; min-width:160px;">
             <div id="ytNowTitle" style="font-size:14px; font-weight:800;"></div>
@@ -452,8 +461,8 @@
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn btn-sm btn-green" id="ytSubBtn" onclick="toggleSubCurrent()">+ اشتراك</button>
             <button class="btn btn-sm btn-dark" onclick="openYTFullscreen()">⛶ ملء الشاشة</button>
-            <button class="btn btn-sm btn-dark" id="ytSwitchModeBtn" onclick="switchPlayerFallback()">🔄 مشغل بديل</button>
-            <a id="ytDirectDlBtn" class="btn btn-sm btn-green" href="#" download>⬇ تحميل 360p</a>
+            <button class="btn btn-sm btn-dark" onclick="switchPlayerFallback()">🔄 مشغل بديل</button>
+            <a id="ytDirectDlBtn" class="btn btn-sm btn-green" href="#">⬇ تحميل 360p</a>
             <button class="btn btn-sm btn-red" onclick="closeYTPlayer()">✕</button>
           </div>
         </div>
@@ -468,7 +477,7 @@
         <button class="btn btn-sm btn-green" id="chSubBtn" onclick="toggleSubChannelPage()">+ اشتراك</button>
       </div>
 
-      <!-- Standard Videos List (Full Tablet Width) -->
+      <!-- Standard Videos List -->
       <div id="ytResults" class="scroll-area">
         <div id="ytResultsInner" class="yt-list"></div>
       </div>
@@ -542,7 +551,7 @@
     let ytMode = 'videos';
     let currentVideo = null;
     let activeChannel = null;
-    let fallbackStep = 0;
+    let useEmbedPlayer = false;
     let subs = JSON.parse(localStorage.getItem('saad_yt_subs') || '[]');
     let searchHistory = JSON.parse(localStorage.getItem('saad_yt_history') || '["علوم وتكنولوجيا","الذكاء الاصطناعي","وثائقيات"]');
     updateSubCount();
@@ -623,11 +632,13 @@
         inner.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center;">لا توجد نتائج.</div>';
         return;
       }
-      inner.innerHTML = items.map(v => {
+      const batchId = Date.now();
+      inner.innerHTML = items.map((v, idx) => {
         const safeVideoJson = JSON.stringify(v).replace(/'/g, "&#39;");
         const safeChJson = JSON.stringify({ id: v.channelId, name: v.channelName }).replace(/'/g, "&#39;");
         const thumbUrl = `/api/youtube?action=thumb&id=${encodeURIComponent(v.videoId)}`;
-        const dlUrl = `/api/youtube?action=play&download=1&id=${encodeURIComponent(v.videoId)}&title=${encodeURIComponent(v.title)}`;
+        const uniqueFile = `saad-yt-${v.videoId}-${batchId}-${idx}.mp4`;
+        const dlUrl = `/api/youtube?action=play&download=1&id=${encodeURIComponent(v.videoId)}&fname=${encodeURIComponent(uniqueFile)}`;
         return `
           <div class="yt-card">
             <div class="yt-thumb-wrap" onclick='playYT(${safeVideoJson})'>
@@ -645,7 +656,7 @@
               <div class="yt-desc-box">
                 <div class="yt-desc-top">
                   <img class="yt-desc-mini-img" src="${thumbUrl}" onclick='playYT(${safeVideoJson})' />
-                  <a class="btn btn-sm btn-green" style="flex:1;" href="${dlUrl}" download="${escapeHtml(v.title)}.mp4">⬇ تحميل 360p</a>
+                  <a class="btn btn-sm btn-green" style="flex:1;" href="${dlUrl}" download="${uniqueFile}">⬇ تحميل 360p</a>
                   <button class="btn btn-sm" onclick='playYT(${safeVideoJson})'>▶ تشغيل</button>
                 </div>
                 <div class="yt-desc-text">${escapeHtml(v.description || 'اضغط تشغيل للمشاهدة أو تحميل لتنزيل الفيديو بجودة 360p.')}</div>
@@ -656,20 +667,37 @@
       }).join('');
     }
 
-    // Play Video via Direct Proxy Stream with Auto-Fallback to Invidious Embed for School Tablet
+    // Play Video via Direct YouTube InnerTube Proxy Stream (No nadeko.net bot-check!)
     function playYT(video) {
       currentVideo = video;
-      fallbackStep = 0;
+      useEmbedPlayer = false;
       const wrap = document.getElementById('ytPlayerWrap');
       const box = document.getElementById('ytPlayerContainer');
 
-      const streamUrl = `/api/youtube?action=play&id=${encodeURIComponent(video.videoId)}`;
-      const dlUrl = `/api/youtube?action=play&download=1&id=${encodeURIComponent(video.videoId)}&title=${encodeURIComponent(video.title)}`;
+      const streamUrl = `/api/youtube?action=play&id=${encodeURIComponent(video.videoId)}&t=${Date.now()}`;
+      const uniqueFile = `saad-yt-${video.videoId}-${Date.now()}.mp4`;
+      const dlUrl = `/api/youtube?action=play&download=1&id=${encodeURIComponent(video.videoId)}&fname=${encodeURIComponent(uniqueFile)}`;
 
-      box.innerHTML = `<video id="ytDirectVideo" src="${streamUrl}" controls autoplay playsinline></video>`;
+      box.innerHTML = `
+        <div id="ytStatusBadge" class="yt-player-status">جاري تحميل الفيديو...</div>
+        <video id="ytDirectVideo" src="${streamUrl}" controls autoplay playsinline></video>
+      `;
+
       const vidEl = document.getElementById('ytDirectVideo');
+      const badge = document.getElementById('ytStatusBadge');
+
+      vidEl.onplaying = () => {
+        if (badge) badge.style.display = 'none';
+      };
+      vidEl.oncanplay = () => {
+        if (badge) badge.style.display = 'none';
+      };
       vidEl.onerror = () => {
-        switchPlayerFallback();
+        if (badge) {
+          badge.style.display = 'block';
+          badge.style.color = '#fca5a5';
+          badge.textContent = 'تعذر البث المباشر — اضغط 🔄 مشغل بديل أو ⬇ تحميل 360p';
+        }
       };
 
       document.getElementById('ytNowTitle').textContent = video.title;
@@ -679,7 +707,7 @@
 
       const dlBtn = document.getElementById('ytDirectDlBtn');
       dlBtn.href = dlUrl;
-      dlBtn.setAttribute('download', `${video.title}.mp4`);
+      dlBtn.setAttribute('download', uniqueFile);
 
       updateCurrentSubBtn();
       wrap.classList.add('open');
@@ -688,15 +716,13 @@
     function switchPlayerFallback() {
       if (!currentVideo) return;
       const box = document.getElementById('ytPlayerContainer');
-      fallbackStep = (fallbackStep + 1) % 3;
       const id = encodeURIComponent(currentVideo.videoId);
+      useEmbedPlayer = !useEmbedPlayer;
 
-      if (fallbackStep === 1) {
-        box.innerHTML = `<iframe id="ytDirectVideo" src="https://inv.nadeko.net/embed/${id}?autoplay=1" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-      } else if (fallbackStep === 2) {
-        box.innerHTML = `<iframe id="ytDirectVideo" src="https://yewtu.be/embed/${id}?autoplay=1" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+      if (useEmbedPlayer) {
+        box.innerHTML = `<iframe id="ytDirectVideo" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
       } else {
-        const streamUrl = `/api/youtube?action=play&id=${id}`;
+        const streamUrl = `/api/youtube?action=play&id=${id}&t=${Date.now()}`;
         box.innerHTML = `<video id="ytDirectVideo" src="${streamUrl}" controls autoplay playsinline></video>`;
       }
     }
@@ -715,7 +741,7 @@
       document.getElementById('ytPlayerWrap').classList.remove('open');
     }
 
-    // Load Shorts based on user's past search queries using Direct Proxy Video + Auto Fallback
+    // Load Shorts based on user's past search queries
     async function loadRecommendedShorts(explicitQuery) {
       const feed = document.getElementById('shortsFeed');
       feed.innerHTML = '<div style="padding:30px;text-align:center;color:#94a3b8;">جاري تجهيز فيديوهات الشورتس من اهتمامات بحثك...</div>';
@@ -744,16 +770,17 @@
           return;
         }
 
+        const batchId = Date.now();
         feed.innerHTML = merged.map((v, idx) => {
           const safeChJson = JSON.stringify({ id: v.channelId, name: v.channelName }).replace(/'/g, "&#39;");
           const streamUrl = `/api/youtube?action=play&id=${encodeURIComponent(v.videoId)}`;
-          const dlUrl = `/api/youtube?action=play&download=1&id=${encodeURIComponent(v.videoId)}&title=${encodeURIComponent(v.title)}`;
+          const uniqueFile = `saad-short-${v.videoId}-${batchId}-${idx}.mp4`;
+          const dlUrl = `/api/youtube?action=play&download=1&id=${encodeURIComponent(v.videoId)}&fname=${encodeURIComponent(uniqueFile)}`;
           return `
-            <div class="short-slide" data-vid="${escapeHtml(v.videoId)}">
+            <div class="short-slide">
               <video
                 ${idx === 0 ? `src="${streamUrl}" autoplay` : ''}
                 data-src="${streamUrl}"
-                onerror="fallbackShortSlide(this, '${escapeHtml(v.videoId)}')"
                 controls
                 loop
                 playsinline
@@ -764,7 +791,7 @@
                   <div class="short-overlay-title">${escapeHtml(v.title)}</div>
                   <div class="short-overlay-ch" onclick='openChannel(${safeChJson})'>👤 ${escapeHtml(v.channelName)}</div>
                 </div>
-                <a class="btn btn-sm btn-green" href="${dlUrl}" download="${escapeHtml(v.title)}.mp4">⬇ تحميل</a>
+                <a class="btn btn-sm btn-green" href="${dlUrl}" download="${uniqueFile}">⬇ تحميل</a>
               </div>
             </div>
           `;
@@ -787,14 +814,6 @@
       } catch {
         feed.innerHTML = '<div style="padding:30px;text-align:center;color:#ef4444;">تعذر تحميل الشورتس.</div>';
       }
-    }
-
-    function fallbackShortSlide(vidEl, videoId) {
-      const iframe = document.createElement('iframe');
-      iframe.src = `https://inv.nadeko.net/embed/${encodeURIComponent(videoId)}?autoplay=1`;
-      iframe.allow = 'autoplay; fullscreen';
-      iframe.allowFullscreen = true;
-      vidEl.replaceWith(iframe);
     }
 
     async function openChannel(ch) {
@@ -881,7 +900,7 @@
       }).join('');
     }
 
-    // --- QURAN ENGINE (Proxied Audio + Download Button per Surah) ---
+    // --- QURAN ENGINE (Unique filenames per download so Chrome never asks "Download again?") ---
     const SURAHS = ["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
     let allReciters = [
       { name: "مشاري راشد العفاسي", server: "https://server8.mp3quran.net/afs/" },
@@ -942,15 +961,17 @@
       const filter = normalizeArabic(document.getElementById('surahFilter').value);
       const r = getSelectedReciter();
       const grid = document.getElementById('surahGrid');
+      const batchId = Date.now();
       grid.innerHTML = SURAHS.map((name, idx) => {
         if (filter && !normalizeArabic(name).includes(filter)) return '';
         const num = String(idx + 1).padStart(3, '0');
         const rawMp3 = `${r.server}${num}.mp3`;
-        const dlUrl = `/api/quran?action=audio&download=1&name=${encodeURIComponent(name)}&url=${encodeURIComponent(rawMp3)}`;
+        const uniqueFile = `saad-quran-${num}-${batchId}.mp3`;
+        const dlUrl = `/api/quran?action=audio&download=1&fname=${encodeURIComponent(uniqueFile)}&url=${encodeURIComponent(rawMp3)}`;
         return `
           <div class="surah-card">
             <button class="surah-play-btn" onclick="playSurah('${num}', '${name}')">▶ ${idx + 1}. ${name}</button>
-            <a class="btn btn-sm btn-green" href="${dlUrl}" download="سورة-${name}.mp3" title="تحميل">⬇</a>
+            <a class="btn btn-sm btn-green" href="${dlUrl}" download="${uniqueFile}" title="تحميل">⬇</a>
           </div>
         `;
       }).join('');
@@ -976,7 +997,7 @@
       }
     }
 
-    // --- MEDIA (PIXABAY PROXY) ENGINE - Full Width Image + Clear Big Download Button ---
+    // --- MEDIA (PIXABAY PROXY) ENGINE - Unique filenames per image/video so Chrome never asks "Download again?" ---
     async function searchMedia() {
       const q = document.getElementById('mediaQuery').value.trim() || 'طبيعة';
       const type = document.getElementById('mediaType').value;
@@ -990,14 +1011,17 @@
           grid.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center;">لا توجد نتائج. جرّب كلمة بحث أخرى.</div>';
           return;
         }
+        const batchId = Date.now();
+        const ext = type === 'video' ? 'mp4' : 'jpg';
         grid.innerHTML = items.map((item, idx) => {
           const proxiedThumb = `/api/media?action=proxy&url=${encodeURIComponent(item.thumb)}`;
-          const proxiedDownload = `/api/media?action=proxy&download=1&ext=${type === 'video' ? 'mp4' : 'jpg'}&url=${encodeURIComponent(item.downloadUrl)}`;
+          const uniqueFile = `saad-${ext}-${batchId}-${idx + 1}.${ext}`;
+          const proxiedDownload = `/api/media?action=proxy&download=1&ext=${ext}&fname=${encodeURIComponent(uniqueFile)}&url=${encodeURIComponent(item.downloadUrl)}`;
           return `
             <div class="media-card">
               <img src="${proxiedThumb}" loading="lazy" />
               <div class="media-body">
-                <a href="${proxiedDownload}" download="media-${idx + 1}.${type === 'video' ? 'mp4' : 'jpg'}" class="btn btn-lg-dl">⬇ تحميل ${type === 'video' ? 'الفيديو' : 'الصورة'}</a>
+                <a href="${proxiedDownload}" download="${uniqueFile}" class="btn btn-lg-dl">⬇ تحميل ${type === 'video' ? 'الفيديو' : 'الصورة'}</a>
               </div>
             </div>
           `;
