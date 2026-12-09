@@ -6,7 +6,6 @@
   <meta name="theme-color" content="#0f172a" />
   <title>عتاد السعد</title>
   <link rel="manifest" href="/manifest.json" />
-  <script src="/api/youtube?action=hlsjs"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -17,7 +16,7 @@
       --danger: #ef4444;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --nav-h: 54px;
+      --nav-h: 58px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     html, body {
@@ -55,12 +54,13 @@
       padding: 10px;
     }
 
+    /* القائمة السفلية (زرارين بس) */
     .bottom-nav {
       height: var(--nav-h);
       background: #0f172a;
       border-top: 1px solid #1e293b;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       align-items: center;
       flex-shrink: 0;
       z-index: 100;
@@ -73,19 +73,20 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
+      gap: 4px;
       height: 100%;
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 700;
       cursor: pointer;
     }
-    .nav-btn span.ico { font-size: 18px; line-height: 1; }
+    .nav-btn span.ico { font-size: 20px; line-height: 1; }
     .nav-btn.active {
       color: var(--primary);
       background: rgba(56, 189, 248, 0.14);
       border-top: 3px solid var(--primary);
     }
 
+    /* شريط البحث والأزرار */
     .bar {
       display: flex;
       gap: 6px;
@@ -133,265 +134,38 @@
       color: #052e16;
       box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
     }
-    .btn-dark { background: var(--surface2); color: var(--text); }
     .btn-green { background: var(--accent); color: #052e16; }
-    .btn-red { background: var(--danger); color: #fff; }
 
-    .yt-list {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      max-width: 820px;
-      width: 100%;
-      margin: 0 auto;
-    }
-    .yt-card {
-      background: var(--surface);
-      border-radius: 14px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      border: 1px solid #334155;
-      width: 100%;
-      flex-shrink: 0;
-    }
-    .yt-thumb-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #000;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .yt-thumb-wrap img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .yt-play-badge {
-      position: absolute;
-      inset: 0;
-      margin: auto;
-      width: 60px;
-      height: 42px;
-      background: rgba(16, 185, 129, 0.94);
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #052e16;
-      font-size: 20px;
-      font-weight: 900;
-      pointer-events: none;
-    }
-    .yt-src-tag {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      padding: 4px 9px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 800;
-    }
-    .yt-src-dm { background: #10b981; color: #052e16; }
-    .yt-src-yt { background: rgba(15, 23, 42, 0.9); color: #38bdf8; border: 1px solid #38bdf8; }
-    .yt-dur {
-      position: absolute;
-      bottom: 8px;
-      left: 8px;
-      background: rgba(0,0,0,0.9);
-      color: #fff;
-      font-size: 13px;
-      font-weight: 800;
-      padding: 3px 8px;
-      border-radius: 6px;
-      border: 1px solid rgba(255,255,255,0.2);
-    }
-    .yt-body {
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .yt-title {
-      font-size: 16px;
-      font-weight: 800;
-      line-height: 1.45;
-      cursor: pointer;
-      color: #fff;
-    }
-    .yt-meta-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
+    /* قسم القرآن الكريم */
+    .surah-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
       gap: 8px;
-      font-size: 13px;
+      align-content: start;
     }
-    .yt-ch-link {
-      color: var(--primary);
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: underline;
-    }
-    .yt-views {
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .yt-desc-box {
-      background: rgba(15, 23, 42, 0.85);
+    .surah-card {
+      background: var(--surface);
       border: 1px solid #334155;
       border-radius: 10px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .yt-desc-top {
+      padding: 9px;
       display: flex;
       align-items: center;
-      gap: 10px;
-      background: #0f172a;
-      padding: 8px;
-      border-radius: 8px;
-    }
-    .yt-desc-mini-img {
-      width: 90px;
-      height: 52px;
-      object-fit: cover;
-      border-radius: 6px;
-      flex-shrink: 0;
-      background: #000;
-    }
-    .yt-desc-text {
-      font-size: 13px;
-      color: #e2e8f0;
-      line-height: 1.5;
-      white-space: pre-line;
-      max-height: 95px;
-      overflow-y: auto;
-    }
-
-    .yt-subbar {
-      display: flex;
+      justify-content: space-between;
       gap: 6px;
-      padding: 7px 8px;
-      background: #0f172a;
-      border-bottom: 1px solid #1e293b;
-      overflow-x: auto;
-      flex-shrink: 0;
     }
-    .chip {
-      background: var(--surface);
+    .surah-card.playing { border-color: var(--accent); background: rgba(16, 185, 129, 0.15); }
+    .surah-play-btn {
+      background: none;
+      border: none;
       color: var(--text);
-      border: 1px solid #475569;
-      padding: 6px 12px;
-      border-radius: 99px;
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: right;
       cursor: pointer;
-      white-space: nowrap;
-    }
-    .chip.active { background: var(--primary); color: #0f172a; font-weight: 800; border-color: var(--primary); }
-
-    .yt-player-wrap {
-      display: none;
-      flex-direction: column;
-      background: #000;
-      border-bottom: 2px solid #334155;
-      flex-shrink: 0;
-    }
-    .yt-player-wrap.open { display: flex; }
-    .yt-video-box {
-      position: relative;
-      width: 100%;
-      height: 255px;
-      background: #000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .yt-video-box video {
-      width: 100%;
-      height: 100%;
-      background: #000;
-    }
-    .yt-player-status {
-      position: absolute;
-      inset: 0;
-      margin: auto;
-      width: fit-content;
-      height: fit-content;
-      max-width: 90%;
-      background: rgba(15, 23, 42, 0.95);
-      color: #38bdf8;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 800;
-      text-align: center;
-      z-index: 5;
-      border: 1px solid #38bdf8;
-    }
-    .yt-player-info {
-      padding: 10px;
-      background: #0f172a;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .shorts-feed {
-      display: none;
-      flex-direction: column;
       flex: 1;
-      min-height: 0;
-      overflow-y: scroll;
-      scroll-snap-type: y mandatory;
-      background: #000;
     }
-    .shorts-feed.active { display: flex; }
-    .short-slide {
-      scroll-snap-align: start;
-      min-height: 100%;
-      height: 100%;
-      width: 100%;
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      background: #000;
-      border-bottom: 1px solid #1e293b;
-      flex-shrink: 0;
-    }
-    .short-slide video {
-      width: 100%;
-      max-width: 460px;
-      height: 100%;
-      object-fit: contain;
-      background: #000;
-    }
-    .short-overlay {
-      position: absolute;
-      bottom: 14px;
-      right: 12px;
-      left: 12px;
-      background: linear-gradient(transparent, rgba(0,0,0,0.92));
-      padding: 12px;
-      border-radius: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 8px;
-    }
-    .short-overlay-title { font-size: 14px; font-weight: 700; color: #fff; }
-    .short-overlay-ch { font-size: 12px; color: var(--primary); margin-top: 4px; cursor: pointer; text-decoration: underline; }
 
+    /* قسم الصور والخلفيات */
     .media-grid {
       display: flex;
       flex-direction: column;
@@ -425,119 +199,37 @@
       flex-direction: column;
       background: #1e293b;
     }
-
-    .surah-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 8px;
-      align-content: start;
-    }
-    .surah-card {
-      background: var(--surface);
-      border: 1px solid #334155;
-      border-radius: 10px;
-      padding: 9px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-    .surah-card.playing { border-color: var(--accent); background: rgba(16, 185, 129, 0.15); }
-    .surah-play-btn {
-      background: none;
-      border: none;
-      color: var(--text);
-      font-size: 14px;
-      font-weight: 700;
-      text-align: right;
-      cursor: pointer;
-      flex: 1;
-    }
   </style>
 </head>
 <body>
 
   <main>
 
-    <!-- 1. YOUTUBE & STUDY VIDEOS TAB -->
-    <section id="tab-youtube" class="tab-section active">
+    <!-- 1. قسم القرآن الكريم -->
+    <section id="tab-quran" class="tab-section active">
       <div class="bar">
-        <input type="text" id="ytQuery" placeholder="ابحث عن درس أو الصق رابط يوتيوب..." onkeydown="if(event.key==='Enter') searchYT()" />
-        <select id="ytSourceFilter" style="max-width:125px;" onchange="searchYT()">
-          <option value="all">الكل (فوري + يوتيوب)</option>
-          <option value="dm">⚡ تشغيل فوري فقط</option>
-          <option value="yt">▶️ يوتيوب</option>
-        </select>
-        <button class="btn" onclick="searchYT()">بحث</button>
-      </div>
-      <div class="yt-subbar">
-        <button class="chip active" id="chip-videos" onclick="setYTMode('videos')">🎬 الفيديوهات</button>
-        <button class="chip" id="chip-shorts" onclick="setYTMode('shorts')">📱 الشورتس</button>
-        <button class="chip" id="chip-subs" onclick="setYTMode('subs')">⭐ اشتراكاتي (<span id="subCount">0</span>)</button>
-        <button class="chip" id="chip-channel" style="display:none;" onclick="setYTMode('channel')">👤 صفحة القناة</button>
-      </div>
-
-      <!-- Direct HLS/MP4 Video Player Box -->
-      <div id="ytPlayerWrap" class="yt-player-wrap">
-        <div class="yt-video-box" id="ytPlayerContainer"></div>
-        <div class="yt-player-info">
-          <div style="flex:1; min-width:160px;">
-            <div id="ytNowTitle" style="font-size:14px; font-weight:800;"></div>
-            <div id="ytNowChannel" class="yt-ch-link" style="margin-top:3px; font-size:12px;"></div>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn btn-sm btn-green" id="ytSubBtn" onclick="toggleSubCurrent()">+ اشتراك</button>
-            <button class="btn btn-sm btn-dark" onclick="openYTFullscreen()">⛶ ملء الشاشة</button>
-            <button class="btn btn-sm btn-dark" onclick="retryCurrentYT()">🔄 إعادة المحاولة</button>
-            <button id="ytPlayerDlBtn" class="btn btn-sm btn-green" onclick="downloadCurrentYT(this)">⬇ تحميل</button>
-            <button class="btn btn-sm btn-red" onclick="closeYTPlayer()">✕</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Channel Header Banner -->
-      <div id="channelHeader" style="display:none; padding:10px; background:#1e293b; border-bottom:1px solid #334155; align-items:center; justify-content:space-between; flex-shrink:0;">
-        <div>
-          <div id="chTitle" style="font-weight:800; font-size:15px;"></div>
-          <div style="font-size:12px; color:var(--muted);">صفحة القناة وفيديوهاتها</div>
-        </div>
-        <button class="btn btn-sm btn-green" id="chSubBtn" onclick="toggleSubChannelPage()">+ اشتراك</button>
-      </div>
-
-      <!-- Standard Videos List -->
-      <div id="ytResults" class="scroll-area">
-        <div id="ytResultsInner" class="yt-list"></div>
-      </div>
-
-      <!-- Vertical Swipeable Shorts Feed -->
-      <div id="shortsFeed" class="shorts-feed"></div>
-    </section>
-
-    <!-- 2. QURAN TAB -->
-    <section id="tab-quran" class="tab-section">
-      <div class="bar">
-        <input type="text" id="reciterSearch" placeholder="اكتب اسم القارئ للبحث..." oninput="filterReciters()" style="max-width:46%;" />
+        <input type="text" id="reciterSearch" placeholder="اكتب اسم الشيخ عشان تدور عليه..." oninput="filterReciters()" style="max-width:46%;" />
         <select id="reciterSelect" onchange="changeReciter()"></select>
       </div>
       <div class="bar" style="padding-top:0;">
-        <input type="text" id="surahFilter" placeholder="بحث عن اسم السورة..." oninput="renderSurahs()" />
+        <input type="text" id="surahFilter" placeholder="دور على اسم السورة هنا..." oninput="renderSurahs()" />
       </div>
       <div style="padding:8px; background:#0f172a; border-bottom:1px solid #1e293b; display:flex; align-items:center; gap:8px; flex-shrink:0;">
-        <span id="nowPlayingSurah" style="font-size:13px; color:var(--accent); font-weight:700; min-width:110px;">اختر سورة</span>
+        <span id="nowPlayingSurah" style="font-size:13px; color:var(--accent); font-weight:700; min-width:110px;">اختار سورة</span>
         <audio id="quranAudio" controls preload="none" style="flex:1; height:38px;"></audio>
       </div>
       <div id="surahGrid" class="scroll-area surah-list"></div>
     </section>
 
-    <!-- 3. MEDIA (PIXABAY PROXY) TAB -->
+    <!-- 2. قسم الصور والخلفيات -->
     <section id="tab-media" class="tab-section">
       <div class="bar">
-        <input type="text" id="mediaQuery" placeholder="ابحث عن صور أو فيديوهات..." onkeydown="if(event.key==='Enter') searchMedia()" />
-        <select id="mediaType" style="max-width:100px;" onchange="searchMedia()">
-          <option value="image">صور</option>
-          <option value="video">فيديو</option>
+        <input type="text" id="mediaQuery" placeholder="اكتب عايز صور أو خلفيات إيه..." onkeydown="if(event.key==='Enter') searchMedia()" />
+        <select id="mediaType" style="max-width:105px;" onchange="searchMedia()">
+          <option value="image">صور وخلفيات</option>
+          <option value="video">فيديوهات قصيرة</option>
         </select>
-        <button class="btn" onclick="searchMedia()">بحث</button>
+        <button class="btn" onclick="searchMedia()">دوّر</button>
       </div>
       <div id="mediaScroll" class="scroll-area">
         <div id="mediaGrid" class="media-grid"></div>
@@ -546,24 +238,20 @@
 
   </main>
 
-  <!-- Thin Bottom Navigation Bar (3 Tabs) -->
+  <!-- القائمة السفلية -->
   <nav class="bottom-nav">
-    <button class="nav-btn" id="nav-media" onclick="switchTab('media')">
-      <span class="ico">🖼️</span>
-      <span>الصور والفيديو</span>
-    </button>
-    <button class="nav-btn" id="nav-quran" onclick="switchTab('quran')">
+    <button class="nav-btn active" id="nav-quran" onclick="switchTab('quran')">
       <span class="ico">📖</span>
       <span>القرآن الكريم</span>
     </button>
-    <button class="nav-btn active" id="nav-youtube" onclick="switchTab('youtube')">
-      <span class="ico">▶️</span>
-      <span>الفيديوهات</span>
+    <button class="nav-btn" id="nav-media" onclick="switchTab('media')">
+      <span class="ico">🖼️</span>
+      <span>الصور والخلفيات</span>
     </button>
   </nav>
 
   <script>
-    // --- TAB NAVIGATION ---
+    // التنقل بين القوائم
     function switchTab(tab) {
       document.querySelectorAll('.tab-section').forEach(el => el.classList.remove('active'));
       document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
@@ -574,456 +262,7 @@
       }
     }
 
-    // --- DUAL-ENGINE VIDEO PLAYER ---
-    let ytMode = 'videos';
-    let currentVideo = null;
-    let currentPrep = null;
-    let activeHls = null;
-    let activeChannel = null;
-    let subs = JSON.parse(localStorage.getItem('saad_yt_subs') || '[]');
-    let searchHistory = JSON.parse(localStorage.getItem('saad_yt_history') || '["شرح العلوم المتكاملة","مراجعة رياضيات","الذكاء الاصطناعي"]');
-    updateSubCount();
-
-    function updateSubCount() {
-      document.getElementById('subCount').textContent = subs.length;
-    }
-
-    function recordSearchQuery(q) {
-      const clean = q.trim();
-      if (!clean) return;
-      searchHistory = [clean, ...searchHistory.filter(item => item !== clean)].slice(0, 10);
-      localStorage.setItem('saad_yt_history', JSON.stringify(searchHistory));
-    }
-
-    function setYTMode(mode) {
-      ytMode = mode;
-      document.querySelectorAll('.yt-subbar .chip').forEach(c => c.classList.remove('active'));
-      const chip = document.getElementById('chip-' + mode);
-      if (chip) chip.classList.add('active');
-
-      document.getElementById('channelHeader').style.display = mode === 'channel' ? 'flex' : 'none';
-      const resultsOuter = document.getElementById('ytResults');
-      const shortsEl = document.getElementById('shortsFeed');
-
-      if (mode === 'shorts') {
-        closeYTPlayer();
-        resultsOuter.style.display = 'none';
-        shortsEl.classList.add('active');
-        loadRecommendedShorts();
-      } else {
-        shortsEl.classList.remove('active');
-        shortsEl.innerHTML = '';
-        resultsOuter.style.display = 'block';
-        if (mode === 'subs') {
-          renderSubs();
-        } else if (mode === 'videos') {
-          searchYT(document.getElementById('ytQuery').value || searchHistory[0] || 'شرح العلوم المتكاملة');
-        }
-      }
-    }
-
-    async function searchYT(customQ) {
-      const inputVal = document.getElementById('ytQuery').value.trim();
-      const q = (customQ !== undefined ? customQ : inputVal).trim() || 'شرح العلوم المتكاملة';
-      const sourceFilter = document.getElementById('ytSourceFilter').value;
-      if (inputVal) recordSearchQuery(inputVal);
-
-      if (ytMode === 'shorts') {
-        recordSearchQuery(q);
-        loadRecommendedShorts(q);
-        return;
-      }
-
-      ytMode = 'videos';
-      document.querySelectorAll('.yt-subbar .chip').forEach(c => c.classList.remove('active'));
-      document.getElementById('chip-videos').classList.add('active');
-      document.getElementById('shortsFeed').classList.remove('active');
-      document.getElementById('shortsFeed').innerHTML = '';
-      document.getElementById('channelHeader').style.display = 'none';
-
-      const outer = document.getElementById('ytResults');
-      const inner = document.getElementById('ytResultsInner');
-      outer.style.display = 'block';
-      inner.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center;">جاري البحث عن الفيديوهات...</div>';
-
-      try {
-        const res = await fetch(`/api/youtube?action=search&type=video&source=${encodeURIComponent(sourceFilter)}&q=${encodeURIComponent(q)}`);
-        const data = await res.json();
-        renderYTCards(data.items || []);
-      } catch {
-        inner.innerHTML = '<div style="padding:20px;color:#ef4444;text-align:center;">تعذر جلب النتائج. حاول مرة أخرى.</div>';
-      }
-    }
-
-    function getCardThumbUrl(v) {
-      if (v.thumbUrl) {
-        return `/api/youtube?action=thumb&u=${encodeURIComponent(v.thumbUrl)}`;
-      }
-      return `/api/youtube?action=thumb&id=${encodeURIComponent(v.videoId)}`;
-    }
-
-    function renderYTCards(items) {
-      const inner = document.getElementById('ytResultsInner');
-      if (!items.length) {
-        inner.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center;">لا توجد نتائج.</div>';
-        return;
-      }
-      inner.innerHTML = items.map(v => {
-        const safeVideoJson = JSON.stringify(v).replace(/'/g, "&#39;");
-        const safeChJson = JSON.stringify({ id: v.channelId, name: v.channelName }).replace(/'/g, "&#39;");
-        const thumbUrl = getCardThumbUrl(v);
-        const safeTitle = escapeHtml(v.title).replace(/'/g, "\\'");
-        const isDirect = v.source === 'dm';
-        return `
-          <div class="yt-card">
-            <div class="yt-thumb-wrap" onclick='playYT(${safeVideoJson})'>
-              <img src="${thumbUrl}" loading="lazy" />
-              <span class="yt-src-tag ${isDirect ? 'yt-src-dm' : 'yt-src-yt'}">${isDirect ? '⚡ تشغيل فوري' : '▶️ يوتيوب'}</span>
-              <div class="yt-play-badge">▶</div>
-              ${v.duration ? `<span class="yt-dur">${escapeHtml(v.duration)}</span>` : ''}
-            </div>
-            <div class="yt-body">
-              <div class="yt-title" onclick='playYT(${safeVideoJson})'>${escapeHtml(v.title)}</div>
-              <div class="yt-meta-row">
-                <span class="yt-ch-link" onclick='openChannel(${safeChJson})'>👤 ${escapeHtml(v.channelName)}</span>
-                <span class="yt-views">${escapeHtml(v.views || '')}</span>
-              </div>
-
-              <div class="yt-desc-box">
-                <div class="yt-desc-top">
-                  <img class="yt-desc-mini-img" src="${thumbUrl}" onclick='playYT(${safeVideoJson})' />
-                  <button class="btn btn-sm btn-green" style="flex:1;" onclick="downloadYTVideo('${escapeHtml(v.videoId)}', '${safeTitle}', this)">⬇ تحميل</button>
-                  <button class="btn btn-sm" onclick='playYT(${safeVideoJson})'>▶ تشغيل</button>
-                </div>
-                <div class="yt-desc-text">${escapeHtml(v.description || 'اضغط تشغيل للمشاهدة الفورية أو تحميل لتنزيل الفيديو.')}</div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function destroyActiveHls() {
-      if (activeHls) {
-        try { activeHls.destroy(); } catch {}
-        activeHls = null;
-      }
-    }
-
-    function attachStreamToVideo(videoEl, prep, badgeEl) {
-      destroyActiveHls();
-      if (prep.kind === 'hls') {
-        const hlsUrl = `/api/youtube?action=hls&token=${encodeURIComponent(prep.token)}`;
-        if (window.Hls && window.Hls.isSupported()) {
-          activeHls = new window.Hls({ maxBufferLength: 15, maxMaxBufferLength: 30 });
-          activeHls.loadSource(hlsUrl);
-          activeHls.attachMedia(videoEl);
-          activeHls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-            videoEl.play().catch(() => {});
-          });
-          activeHls.on(window.Hls.Events.ERROR, (_, data) => {
-            if (data.fatal && badgeEl) {
-              badgeEl.style.display = 'block';
-              badgeEl.style.color = '#fca5a5';
-              badgeEl.textContent = 'توقف البث — اضغط 🔄 إعادة المحاولة';
-            }
-          });
-        } else {
-          videoEl.src = hlsUrl;
-          videoEl.play().catch(() => {});
-        }
-      } else {
-        const wrappedUrl = `/api/youtube?action=play&token=${encodeURIComponent(prep.token)}`;
-        videoEl.src = prep.directUrl || wrappedUrl;
-        videoEl.onerror = () => {
-          if (videoEl.src !== window.location.origin + wrappedUrl) {
-            videoEl.src = wrappedUrl;
-            videoEl.play().catch(() => {});
-          } else if (badgeEl) {
-            badgeEl.style.display = 'block';
-            badgeEl.style.color = '#fca5a5';
-            badgeEl.style.borderColor = '#ef4444';
-            badgeEl.textContent = 'توقف البث — جرب فيديو بعلامة ⚡ تشغيل فوري';
-          }
-        };
-        videoEl.play().catch(() => {});
-      }
-    }
-
-    async function playYT(video) {
-      currentVideo = video;
-      currentPrep = null;
-      destroyActiveHls();
-
-      const wrap = document.getElementById('ytPlayerWrap');
-      const box = document.getElementById('ytPlayerContainer');
-
-      document.getElementById('ytNowTitle').textContent = video.title;
-      const chEl = document.getElementById('ytNowChannel');
-      chEl.textContent = 'القناة: ' + video.channelName;
-      chEl.onclick = () => openChannel({ id: video.channelId, name: video.channelName });
-      updateCurrentSubBtn();
-      wrap.classList.add('open');
-
-      box.innerHTML = `<div id="ytStatusBadge" class="yt-player-status">⏳ جاري تجهيز الفيديو وتشغيله...</div>`;
-
-      try {
-        const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(video.videoId)}&title=${encodeURIComponent(video.title)}`);
-        const prep = await prepRes.json();
-
-        if (!prep.ok || !prep.token) {
-          box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;border-color:#ef4444;">تعذر جلب هذا الفيديو من يوتيوب — جرب فيديو بعلامة ⚡ تشغيل فوري</div>`;
-          return;
-        }
-
-        currentPrep = prep;
-        box.innerHTML = `
-          <div id="ytStatusBadge" class="yt-player-status">▶ جاري بدء التشغيل...</div>
-          <video id="ytDirectVideo" controls autoplay playsinline></video>
-        `;
-
-        const vidEl = document.getElementById('ytDirectVideo');
-        const badge = document.getElementById('ytStatusBadge');
-
-        vidEl.onplaying = () => { if (badge) badge.style.display = 'none'; };
-        vidEl.oncanplay = () => { if (badge) badge.style.display = 'none'; };
-
-        attachStreamToVideo(vidEl, prep, badge);
-      } catch {
-        box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;border-color:#ef4444;">حدث خطأ في الاتصال بالسيرفر</div>`;
-      }
-    }
-
-    function retryCurrentYT() {
-      if (currentVideo) playYT(currentVideo);
-    }
-
-    async function downloadYTVideo(videoId, title, btnEl) {
-      const origText = btnEl.textContent;
-      btnEl.textContent = '⏳ جاري التجهيز...';
-      btnEl.disabled = true;
-
-      try {
-        let prep = (currentVideo && currentVideo.videoId === videoId && currentPrep) ? currentPrep : null;
-        if (!prep) {
-          const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(videoId)}&title=${encodeURIComponent(title || '')}`);
-          const data = await prepRes.json();
-          if (data.ok && data.token) prep = data;
-        }
-
-        if (!prep || !prep.token) {
-          btnEl.textContent = '❌ غير متاح';
-          setTimeout(() => { btnEl.textContent = origText; btnEl.disabled = false; }, 2200);
-          return;
-        }
-
-        const ext = prep.kind === 'hls' ? 'ts' : 'mp4';
-        const cleanId = String(videoId).replace(/[^a-zA-Z0-9_-]/g, '');
-        const uniqueFile = `saad-video-${cleanId}-${Date.now()}.${ext}`;
-        const dlUrl = `/api/youtube?action=play&download=1&id=${encodeURIComponent(videoId)}&token=${encodeURIComponent(prep.token)}&fname=${encodeURIComponent(uniqueFile)}`;
-        const a = document.createElement('a');
-        a.href = dlUrl;
-        a.download = uniqueFile;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-
-        btnEl.textContent = '✅ بدأ التحميل';
-        setTimeout(() => { btnEl.textContent = origText; btnEl.disabled = false; }, 2500);
-      } catch {
-        btnEl.textContent = '❌ خطأ';
-        setTimeout(() => { btnEl.textContent = origText; btnEl.disabled = false; }, 2200);
-      }
-    }
-
-    function downloadCurrentYT(btnEl) {
-      if (currentVideo) downloadYTVideo(currentVideo.videoId, currentVideo.title, btnEl);
-    }
-
-    function openYTFullscreen() {
-      const el = document.getElementById('ytDirectVideo');
-      if (!el) return;
-      if (el.requestFullscreen) el.requestFullscreen();
-      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-      else if (el.webkitEnterFullscreen) el.webkitEnterFullscreen();
-    }
-
-    function closeYTPlayer() {
-      destroyActiveHls();
-      const box = document.getElementById('ytPlayerContainer');
-      box.innerHTML = '';
-      document.getElementById('ytPlayerWrap').classList.remove('open');
-    }
-
-    async function loadRecommendedShorts(explicitQuery) {
-      const feed = document.getElementById('shortsFeed');
-      feed.innerHTML = '<div style="padding:30px;text-align:center;color:#94a3b8;">جاري تجهيز الفيديوهات القصيرة...</div>';
-
-      const topics = explicitQuery ? [explicitQuery] : searchHistory.slice(0, 2);
-
-      try {
-        const requests = topics.map(t =>
-          fetch(`/api/youtube?action=search&source=dm&q=${encodeURIComponent(t)}`).then(r => r.json())
-        );
-        const results = await Promise.all(requests);
-        const merged = [];
-        const seen = new Set();
-
-        for (const res of results) {
-          for (const item of (res.items || [])) {
-            if (!seen.has(item.videoId)) {
-              seen.add(item.videoId);
-              merged.push(item);
-            }
-          }
-        }
-
-        if (!merged.length) {
-          feed.innerHTML = '<div style="padding:30px;text-align:center;color:#94a3b8;">ابحث عن أي موضوع ثم اضغط على الشورتس.</div>';
-          return;
-        }
-
-        feed.innerHTML = merged.map(v => {
-          const safeChJson = JSON.stringify({ id: v.channelId, name: v.channelName }).replace(/'/g, "&#39;");
-          const safeTitle = escapeHtml(v.title).replace(/'/g, "\\'");
-          return `
-            <div class="short-slide" data-vid="${escapeHtml(v.videoId)}" data-title="${escapeHtml(v.title)}" data-loaded="0">
-              <div class="yt-player-status">⏳ جاري تحميل الفيديو...</div>
-              <video controls loop playsinline preload="none"></video>
-              <div class="short-overlay">
-                <div style="flex:1;">
-                  <div class="short-overlay-title">${escapeHtml(v.title)}</div>
-                  <div class="short-overlay-ch" onclick='openChannel(${safeChJson})'>👤 ${escapeHtml(v.channelName)}</div>
-                </div>
-                <button class="btn btn-sm btn-green" onclick="downloadYTVideo('${escapeHtml(v.videoId)}', '${safeTitle}', this)">⬇ تحميل</button>
-              </div>
-            </div>
-          `;
-        }).join('');
-
-        const observer = new IntersectionObserver((entries) => {
-          entries.forEach(async entry => {
-            const slide = entry.target;
-            const vid = slide.querySelector('video');
-            const badge = slide.querySelector('.yt-player-status');
-            const videoId = slide.dataset.vid;
-            const videoTitle = slide.dataset.title || '';
-            if (!vid) return;
-
-            if (entry.isIntersecting) {
-              if (slide.dataset.loaded === '0' && videoId) {
-                slide.dataset.loaded = '1';
-                try {
-                  const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(videoId)}&title=${encodeURIComponent(videoTitle)}`);
-                  const prep = await prepRes.json();
-                  if (prep.ok && prep.token) {
-                    vid.onplaying = () => { if (badge) badge.style.display = 'none'; };
-                    vid.oncanplay = () => { if (badge) badge.style.display = 'none'; };
-                    attachStreamToVideo(vid, prep, badge);
-                  } else if (badge) {
-                    badge.textContent = 'تعذر تحميل هذا الفيديو — اسحب للتالي';
-                  }
-                } catch {}
-              } else {
-                vid.play().catch(() => {});
-              }
-            } else {
-              vid.pause();
-            }
-          });
-        }, { root: feed, threshold: 0.65 });
-
-        feed.querySelectorAll('.short-slide').forEach(slide => observer.observe(slide));
-      } catch {
-        feed.innerHTML = '<div style="padding:30px;text-align:center;color:#ef4444;">تعذر تحميل الفيديوهات.</div>';
-      }
-    }
-
-    async function openChannel(ch) {
-      activeChannel = ch;
-      const chChip = document.getElementById('chip-channel');
-      chChip.style.display = 'inline-block';
-      chChip.textContent = '👤 ' + ch.name;
-
-      document.getElementById('shortsFeed').classList.remove('active');
-      document.getElementById('shortsFeed').innerHTML = '';
-      document.getElementById('ytResults').style.display = 'block';
-      document.querySelectorAll('.yt-subbar .chip').forEach(c => c.classList.remove('active'));
-      chChip.classList.add('active');
-      document.getElementById('channelHeader').style.display = 'flex';
-
-      document.getElementById('chTitle').textContent = ch.name;
-      updateChannelSubBtn();
-
-      const inner = document.getElementById('ytResultsInner');
-      inner.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center;">جاري تحميل فيديوهات القناة...</div>';
-
-      try {
-        const res = await fetch(`/api/youtube?action=channel&id=${encodeURIComponent(ch.id)}&name=${encodeURIComponent(ch.name)}`);
-        const data = await res.json();
-        renderYTCards(data.items || []);
-      } catch {
-        inner.innerHTML = '<div style="padding:20px;color:#ef4444;text-align:center;">تعذر تحميل القناة.</div>';
-      }
-    }
-
-    function toggleSubCurrent() {
-      if (!currentVideo) return;
-      toggleSub({ id: currentVideo.channelId, name: currentVideo.channelName });
-      updateCurrentSubBtn();
-    }
-
-    function toggleSubChannelPage() {
-      if (!activeChannel) return;
-      toggleSub(activeChannel);
-      updateChannelSubBtn();
-    }
-
-    function toggleSub(ch) {
-      const idx = subs.findIndex(s => s.name === ch.name);
-      if (idx >= 0) subs.splice(idx, 1);
-      else subs.push(ch);
-      localStorage.setItem('saad_yt_subs', JSON.stringify(subs));
-      updateSubCount();
-    }
-
-    function updateCurrentSubBtn() {
-      if (!currentVideo) return;
-      const isSub = subs.some(s => s.name === currentVideo.channelName);
-      const btn = document.getElementById('ytSubBtn');
-      btn.textContent = isSub ? '✓ مشترك' : '+ اشتراك';
-      btn.className = isSub ? 'btn btn-sm btn-dark' : 'btn btn-sm btn-green';
-    }
-
-    function updateChannelSubBtn() {
-      if (!activeChannel) return;
-      const isSub = subs.some(s => s.name === activeChannel.name);
-      const btn = document.getElementById('chSubBtn');
-      btn.textContent = isSub ? '✓ مشترك' : '+ اشتراك';
-      btn.className = isSub ? 'btn btn-sm btn-dark' : 'btn btn-sm btn-green';
-    }
-
-    function renderSubs() {
-      const inner = document.getElementById('ytResultsInner');
-      if (!subs.length) {
-        inner.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center;">لم تشترك في أي قناة بعد.</div>';
-        return;
-      }
-      inner.innerHTML = subs.map(s => {
-        const safeChJson = JSON.stringify(s).replace(/'/g, "&#39;");
-        return `
-          <div class="yt-card" style="padding:14px;">
-            <div style="font-weight:800; font-size:15px; margin-bottom:10px;">👤 ${escapeHtml(s.name)}</div>
-            <div style="display:flex; gap:8px;">
-              <button class="btn btn-sm" style="flex:1;" onclick='openChannel(${safeChJson})'>فتح القناة</button>
-              <button class="btn btn-sm btn-red" onclick='toggleSub(${safeChJson}); renderSubs();'>إلغاء الاشتراك</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    // --- QURAN ENGINE ---
+    // --- محرك القرآن الكريم ---
     const SURAHS = ["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
     let allReciters = [
       { name: "مشاري راشد العفاسي", server: "https://server8.mp3quran.net/afs/" },
@@ -1068,7 +307,7 @@
 
       const sel = document.getElementById('reciterSelect');
       if (!filteredReciters.length) {
-        sel.innerHTML = '<option value="-1">لا يوجد قارئ بهذا الاسم</option>';
+        sel.innerHTML = '<option value="-1">مفيش قارئ بالاسم ده</option>';
         return;
       }
       sel.innerHTML = filteredReciters.map((r, i) => `<option value="${i}">${r.name}</option>`).join('');
@@ -1094,7 +333,7 @@
         return `
           <div class="surah-card">
             <button class="surah-play-btn" onclick="playSurah('${num}', '${name}')">▶ ${idx + 1}. ${name}</button>
-            <a class="btn btn-sm btn-green" href="${dlUrl}" download="${uniqueFile}" title="تحميل">⬇</a>
+            <a class="btn btn-sm btn-green" href="${dlUrl}" download="${uniqueFile}" title="نزل السورة">⬇</a>
           </div>
         `;
       }).join('');
@@ -1120,18 +359,18 @@
       }
     }
 
-    // --- MEDIA (PIXABAY PROXY) ENGINE ---
+    // --- محرك الصور والخلفيات ---
     async function searchMedia() {
       const q = document.getElementById('mediaQuery').value.trim() || 'طبيعة';
       const type = document.getElementById('mediaType').value;
       const grid = document.getElementById('mediaGrid');
-      grid.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center;">جاري جلب الوسائط...</div>';
+      grid.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center;">ثواني بنجيبلك الحاجات الحلوة...</div>';
       try {
         const res = await fetch(`/api/media?action=search&q=${encodeURIComponent(q)}&type=${type}`);
         const data = await res.json();
         const items = data.items || [];
         if (!items.length) {
-          grid.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center;">لا توجد نتائج. جرّب كلمة بحث أخرى.</div>';
+          grid.innerHTML = '<div style="padding:20px;color:#94a3b8;text-align:center;">مفيش حاجة بالاسم ده، جرب تكتب كلمة تانية.</div>';
           return;
         }
         const batchId = Date.now();
@@ -1144,22 +383,17 @@
             <div class="media-card">
               <img src="${proxiedThumb}" loading="lazy" />
               <div class="media-body">
-                <a href="${proxiedDownload}" download="${uniqueFile}" class="btn btn-lg-dl">⬇ تحميل ${type === 'video' ? 'الفيديو' : 'الصورة'}</a>
+                <a href="${proxiedDownload}" download="${uniqueFile}" class="btn btn-lg-dl">⬇ نزّل ${type === 'video' ? 'الفيديو' : 'الصورة'}</a>
               </div>
             </div>
           `;
         }).join('');
       } catch {
-        grid.innerHTML = '<div style="padding:20px;color:#ef4444;text-align:center;">تعذر جلب الوسائط.</div>';
+        grid.innerHTML = '<div style="padding:20px;color:#ef4444;text-align:center;">حصلت مشكلة في التحميل، جرب تدوس دوّر تاني.</div>';
       }
     }
 
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    }
-
-    // Boot
-    searchYT('شرح العلوم المتكاملة');
+    // تشغيل البداية
     initQuran();
   </script>
 </body>
