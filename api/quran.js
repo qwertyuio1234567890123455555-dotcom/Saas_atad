@@ -1,5 +1,5 @@
 export default async function handler(req, res) {
-  const { action = 'reciters', url = '', download = '0', name = 'surah' } = req.query;
+  const { action = 'reciters', url = '', download = '0', fname = '' } = req.query;
   res.setHeader('Access-Control-Allow-Origin', '*');
 
   // 1. Fetch 150+ Reciters List from mp3quran.net
@@ -26,7 +26,7 @@ export default async function handler(req, res) {
     }
   }
 
-  // 2. Audio Stream & Download Proxy (Bypass School Tablet audio filter)
+  // 2. Audio Stream & Download Proxy
   if (action === 'audio') {
     if (!url || !url.startsWith('https://')) {
       return res.status(400).send('Invalid audio url');
@@ -49,8 +49,8 @@ export default async function handler(req, res) {
       }
 
       if (download === '1') {
-        const encoded = encodeURIComponent(`سورة-${name}.mp3`);
-        res.setHeader('Content-Disposition', `attachment; filename="surah.mp3"; filename*=UTF-8''${encoded}`);
+        const safeAscii = String(fname || `saad-quran-${Date.now()}.mp3`).replace(/[^a-zA-Z0-9._-]/g, '_');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeAscii}"`);
       }
 
       res.status(audioRes.status);
