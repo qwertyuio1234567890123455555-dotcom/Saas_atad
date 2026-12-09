@@ -55,7 +55,6 @@
       padding: 10px;
     }
 
-    /* Bottom Navigation Bar (3 Tabs) */
     .bottom-nav {
       height: var(--nav-h);
       background: #0f172a;
@@ -87,7 +86,6 @@
       border-top: 3px solid var(--primary);
     }
 
-    /* Controls */
     .bar {
       display: flex;
       gap: 6px;
@@ -139,7 +137,6 @@
     .btn-green { background: var(--accent); color: #052e16; }
     .btn-red { background: var(--danger); color: #fff; }
 
-    /* Video Cards - Full Tablet Width */
     .yt-list {
       display: flex;
       flex-direction: column;
@@ -277,7 +274,6 @@
       overflow-y: auto;
     }
 
-    /* YouTube Subbar */
     .yt-subbar {
       display: flex;
       gap: 6px;
@@ -300,7 +296,6 @@
     }
     .chip.active { background: var(--primary); color: #0f172a; font-weight: 800; border-color: var(--primary); }
 
-    /* Video Player Box */
     .yt-player-wrap {
       display: none;
       flex-direction: column;
@@ -350,7 +345,6 @@
       gap: 8px;
     }
 
-    /* Vertical Shorts Feed */
     .shorts-feed {
       display: none;
       flex-direction: column;
@@ -398,7 +392,6 @@
     .short-overlay-title { font-size: 14px; font-weight: 700; color: #fff; }
     .short-overlay-ch { font-size: 12px; color: var(--primary); margin-top: 4px; cursor: pointer; text-decoration: underline; }
 
-    /* Media Grid - Full Tablet Width */
     .media-grid {
       display: flex;
       flex-direction: column;
@@ -433,7 +426,6 @@
       background: #1e293b;
     }
 
-    /* Quran Section */
     .surah-list {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
@@ -470,7 +462,7 @@
     <!-- 1. YOUTUBE & STUDY VIDEOS TAB -->
     <section id="tab-youtube" class="tab-section active">
       <div class="bar">
-        <input type="text" id="ytQuery" placeholder="ابحث عن درس أو فيديو..." onkeydown="if(event.key==='Enter') searchYT()" />
+        <input type="text" id="ytQuery" placeholder="ابحث عن درس أو الصق رابط يوتيوب..." onkeydown="if(event.key==='Enter') searchYT()" />
         <select id="ytSourceFilter" style="max-width:125px;" onchange="searchYT()">
           <option value="all">الكل (فوري + يوتيوب)</option>
           <option value="dm">⚡ تشغيل فوري فقط</option>
@@ -741,7 +733,19 @@
           videoEl.play().catch(() => {});
         }
       } else {
-        videoEl.src = `/api/youtube?action=play&token=${encodeURIComponent(prep.token)}`;
+        const wrappedUrl = `/api/youtube?action=play&token=${encodeURIComponent(prep.token)}`;
+        videoEl.src = prep.directUrl || wrappedUrl;
+        videoEl.onerror = () => {
+          if (videoEl.src !== window.location.origin + wrappedUrl) {
+            videoEl.src = wrappedUrl;
+            videoEl.play().catch(() => {});
+          } else if (badgeEl) {
+            badgeEl.style.display = 'block';
+            badgeEl.style.color = '#fca5a5';
+            badgeEl.style.borderColor = '#ef4444';
+            badgeEl.textContent = 'توقف البث — جرب فيديو بعلامة ⚡ تشغيل فوري';
+          }
+        };
         videoEl.play().catch(() => {});
       }
     }
@@ -768,7 +772,7 @@
         const prep = await prepRes.json();
 
         if (!prep.ok || !prep.token) {
-          box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;border-color:#ef4444;">تعذر جلب هذا الفيديو — جرب فيديو بعلامة ⚡ تشغيل فوري</div>`;
+          box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;border-color:#ef4444;">تعذر جلب هذا الفيديو من يوتيوب — جرب فيديو بعلامة ⚡ تشغيل فوري</div>`;
           return;
         }
 
@@ -783,14 +787,6 @@
 
         vidEl.onplaying = () => { if (badge) badge.style.display = 'none'; };
         vidEl.oncanplay = () => { if (badge) badge.style.display = 'none'; };
-        vidEl.onerror = () => {
-          if (badge) {
-            badge.style.display = 'block';
-            badge.style.color = '#fca5a5';
-            badge.style.borderColor = '#ef4444';
-            badge.textContent = 'توقف البث — اضغط 🔄 إعادة المحاولة';
-          }
-        };
 
         attachStreamToVideo(vidEl, prep, badge);
       } catch {
@@ -859,7 +855,6 @@
       document.getElementById('ytPlayerWrap').classList.remove('open');
     }
 
-    // Load Shorts feed
     async function loadRecommendedShorts(explicitQuery) {
       const feed = document.getElementById('shortsFeed');
       feed.innerHTML = '<div style="padding:30px;text-align:center;color:#94a3b8;">جاري تجهيز الفيديوهات القصيرة...</div>';
