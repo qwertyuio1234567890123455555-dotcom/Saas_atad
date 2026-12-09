@@ -1,89 +1,76 @@
 export default async function handler(req, res) {
-  const { action = 'surahs', surah = '1', reciter = 'aq:ar.minshawi' } = req.query;
-
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const { action = 'reciters', url = '', download = '0', name = 'surah' } = req.query;
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 'public, max-age=86400');
 
-  try {
-    if (action === 'reciters') {
-      const [aqRes, mp3Res] = await Promise.allSettled([
-        fetch('https://api.alquran.cloud/v1/edition?format=audio&type=versebyverse'),
-        fetch('https://www.mp3quran.net/api/v3/reciters?language=ar')
-      ]);
-
-      const combinedReciters = [];
-
-      if (aqRes.status === 'fulfilled' && aqRes.value.ok) {
-        const aqData = await aqRes.value.json();
-        (aqData.data || []).forEach(r => {
-          combinedReciters.push({
-            id: 'aq:' + r.identifier,
-            name: r.name,
-            rewaya: r.language === 'ar' ? 'تلاوة آية بآية' : r.language,
-            mode: 'ayah'
+  // 1. Fetch 150+ Reciters List from mp3quran.net
+  if (action === 'reciters') {
+    try {
+      const r = await fetch('https://www.mp3quran.net/api/v3/reciters?language=ar', {
+        headers: { 'User-Agent': 'Mozilla/5.0' }
+      });
+      const data = await r.json();
+      const reciters = [];
+      for (const rec of (data.reciters || [])) {
+        const moshaf = rec.moshaf?.[0];
+        if (moshaf && moshaf.server) {
+          const srv = moshaf.server.endsWith('/') ? moshaf.server : moshaf.server + '/';
+          reciters.push({
+            name: `${rec.name} (${moshaf.name || 'مصحف مرتل'})`,
+            server: srv
           });
-        });
+        }
       }
-
-      if (mp3Res.status === 'fulfilled' && mp3Res.value.ok) {
-        const mp3Data = await mp3Res.value.json();
-        (mp3Data.reciters || []).forEach(r => {
-          const moshaf = (r.moshaf && r.moshaf[0]) || null;
-          if (moshaf && moshaf.server) {
-            combinedReciters.push({
-              id: 'mp3:' + encodeURIComponent(moshaf.server),
-              name: r.name,
-              rewaya: moshaf.name || 'حفص عن عاصم',
-              mode: 'surah'
-            });
-          }
-        });
-      }
-
-      return res.status(200).json({ reciters: combinedReciters });
+      return res.status(200).json({ reciters });
+    } catch {
+      return res.status(200).json({ reciters: [] });
     }
-
-    if (action === 'surahs') {
-      const response = await fetch('https://api.alquran.cloud/v1/surah');
-      const data = await response.text();
-      return res.status(response.status).send(data);
-    }
-
-    if (action === 'surah') {
-      const surahNum = parseInt(surah, 10) || 1;
-
-      if (reciter.startsWith('mp3:')) {
-        const serverBase = decodeURIComponent(reciter.slice(4));
-        const paddedSurah = String(surahNum).padStart(3, '0');
-        const fullAudioUrl = serverBase.endsWith('/')
-          ? `${serverBase}${paddedSurah}.mp3`
-          : `${serverBase}/${paddedSurah}.mp3`;
-
-        const textRes = await fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/quran-uthmani`);
-        const textJson = await textRes.json();
-
-        return res.status(200).json({
-          textEdition: textJson.data,
-          audioEdition: null,
-          fullSurahAudio: fullAudioUrl
-        });
-      } else {
-        const aqIdentifier = reciter.startsWith('aq:') ? reciter.slice(3) : reciter;
-        const response = await fetch(
-          `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,${encodeURIComponent(aqIdentifier)}`
-        );
-        const json = await response.json();
-        return res.status(200).json({
-          textEdition: json.data[0],
-          audioEdition: json.data[1],
-          fullSurahAudio: null
-        });
-      }
-    }
-
-    return res.status(400).json({ error: 'Invalid action' });
-  } catch (err) {
-    return res.status(502).json({ error: err.message });
   }
+
+  // 2. Audio Stream & Download Proxy (Bypass School Tablet audio filter)
+  if (action === 'audio') {
+    if (!url || !url.startsWith('https://')) {
+      return res.status(400).send('Invalid audio url');
+    }
+
+    try {
+      const headers = { 'User-Agent': 'Mozilla/5.0' };
+      if (req.headers.range) {
+        headers['Range'] = req.headers.range;
+      }
+
+      const audioRes = await fetch(url, { headers });
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Accept-Ranges', 'bytes');
+      if (audioRes.headers.get('content-length')) {
+        res.setHeader('Content-Length', audioRes.headers.get('content-length'));
+      }
+      if (audioRes.headers.get('content-range')) {
+        res.setHeader('Content-Range', audioRes.headers.get('content-range'));
+      }
+
+      if (download === '1') {
+        const encoded = encodeURIComponent(`سورة-${name}.mp3`);
+        res.setHeader('Content-Disposition', `attachment; filename="surah.mp3"; filename*=UTF-8''${encoded}`);
+      }
+
+      res.status(audioRes.status);
+
+      if (audioRes.body) {
+        const reader = audioRes.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(Buffer.from(value));
+        }
+        return res.end();
+      } else {
+        const buf = Buffer.from(await audioRes.arrayBuffer());
+        return res.send(buf);
+      }
+    } catch {
+      return res.status(502).send('Audio proxy error');
+    }
+  }
+
+  return res.status(400).json({ error: 'Invalid action' });
 }
