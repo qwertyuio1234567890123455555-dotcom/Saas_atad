@@ -468,7 +468,7 @@
         <button class="chip" id="chip-channel" style="display:none;" onclick="setYTMode('channel')">👤 صفحة القناة</button>
       </div>
 
-      <!-- Edge HLS/MP4 Video Player Box -->
+      <!-- Hybrid HLS/MP4 Video Player Box -->
       <div id="ytPlayerWrap" class="yt-player-wrap">
         <div class="yt-video-box" id="ytPlayerContainer"></div>
         <div class="yt-player-info">
@@ -565,7 +565,7 @@
       }
     }
 
-    // --- YOUTUBE ENGINE (Edge HLS + MP4 Hybrid Player) ---
+    // --- YOUTUBE ENGINE (Multi-Source + Auto-Proxy Fallback) ---
     let ytMode = 'videos';
     let currentVideo = null;
     let currentPrep = null;
@@ -655,6 +655,7 @@
         const safeVideoJson = JSON.stringify(v).replace(/'/g, "&#39;");
         const safeChJson = JSON.stringify({ id: v.channelId, name: v.channelName }).replace(/'/g, "&#39;");
         const thumbUrl = `/api/youtube?action=thumb&id=${encodeURIComponent(v.videoId)}`;
+        const safeTitle = escapeHtml(v.title).replace(/'/g, "\\'");
         return `
           <div class="yt-card">
             <div class="yt-thumb-wrap" onclick='playYT(${safeVideoJson})'>
@@ -673,7 +674,7 @@
               <div class="yt-desc-box">
                 <div class="yt-desc-top">
                   <img class="yt-desc-mini-img" src="${thumbUrl}" onclick='playYT(${safeVideoJson})' />
-                  <button class="btn btn-sm btn-green" style="flex:1;" onclick="downloadYTVideo('${escapeHtml(v.videoId)}', this)">⬇ تحميل 360p</button>
+                  <button class="btn btn-sm btn-green" style="flex:1;" onclick="downloadYTVideo('${escapeHtml(v.videoId)}', '${safeTitle}', this)">⬇ تحميل 360p</button>
                   <button class="btn btn-sm" onclick='playYT(${safeVideoJson})'>▶ تشغيل</button>
                 </div>
                 <div class="yt-desc-text">${escapeHtml(v.description || 'اضغط تشغيل للمشاهدة أو تحميل لتنزيل الفيديو بجودة 360p.')}</div>
@@ -734,14 +735,14 @@
       updateCurrentSubBtn();
       wrap.classList.add('open');
 
-      box.innerHTML = `<div id="ytStatusBadge" class="yt-player-status">⏳ جاري جلب البث من السيرفر السريع...</div>`;
+      box.innerHTML = `<div id="ytStatusBadge" class="yt-player-status">⏳ جاري تجهيز الفيديو وتشغيله...</div>`;
 
       try {
-        const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(video.videoId)}`);
+        const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(video.videoId)}&title=${encodeURIComponent(video.title)}`);
         const prep = await prepRes.json();
 
         if (!prep.ok || !prep.token) {
-          box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;border-color:#ef4444;">تعذر تشغيل هذا الفيديو — اضغط 🔄 إعادة المحاولة أو جرب فيديو آخر</div>`;
+          box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;border-color:#ef4444;">تعذر جلب هذا الفيديو — اضغط 🔄 إعادة المحاولة أو جرب فيديو آخر</div>`;
           return;
         }
 
@@ -760,7 +761,7 @@
           if (badge) {
             badge.style.display = 'block';
             badge.style.color = '#fca5a5';
-            badge.borderColor = '#ef4444';
+            badge.style.borderColor = '#ef4444';
             badge.textContent = 'توقف البث — اضغط 🔄 إعادة المحاولة أو ⬇ تحميل 360p';
           }
         };
@@ -775,7 +776,7 @@
       if (currentVideo) playYT(currentVideo);
     }
 
-    async function downloadYTVideo(videoId, btnEl) {
+    async function downloadYTVideo(videoId, title, btnEl) {
       const origText = btnEl.textContent;
       btnEl.textContent = '⏳ جاري التجهيز...';
       btnEl.disabled = true;
@@ -783,7 +784,7 @@
       try {
         let prep = (currentVideo && currentVideo.videoId === videoId && currentPrep) ? currentPrep : null;
         if (!prep) {
-          const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(videoId)}`);
+          const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(videoId)}&title=${encodeURIComponent(title || '')}`);
           const data = await prepRes.json();
           if (data.ok && data.token) prep = data;
         }
@@ -813,7 +814,7 @@
     }
 
     function downloadCurrentYT(btnEl) {
-      if (currentVideo) downloadYTVideo(currentVideo.videoId, btnEl);
+      if (currentVideo) downloadYTVideo(currentVideo.videoId, currentVideo.title, btnEl);
     }
 
     function openYTFullscreen() {
@@ -862,8 +863,9 @@
 
         feed.innerHTML = merged.map(v => {
           const safeChJson = JSON.stringify({ id: v.channelId, name: v.channelName }).replace(/'/g, "&#39;");
+          const safeTitle = escapeHtml(v.title).replace(/'/g, "\\'");
           return `
-            <div class="short-slide" data-vid="${escapeHtml(v.videoId)}" data-loaded="0">
+            <div class="short-slide" data-vid="${escapeHtml(v.videoId)}" data-title="${escapeHtml(v.title)}" data-loaded="0">
               <div class="yt-player-status">⏳ جاري تحميل الشورت...</div>
               <video controls loop playsinline preload="none"></video>
               <div class="short-overlay">
@@ -871,7 +873,7 @@
                   <div class="short-overlay-title">${escapeHtml(v.title)}</div>
                   <div class="short-overlay-ch" onclick='openChannel(${safeChJson})'>👤 ${escapeHtml(v.channelName)}</div>
                 </div>
-                <button class="btn btn-sm btn-green" onclick="downloadYTVideo('${escapeHtml(v.videoId)}', this)">⬇ تحميل</button>
+                <button class="btn btn-sm btn-green" onclick="downloadYTVideo('${escapeHtml(v.videoId)}', '${safeTitle}', this)">⬇ تحميل</button>
               </div>
             </div>
           `;
@@ -883,13 +885,14 @@
             const vid = slide.querySelector('video');
             const badge = slide.querySelector('.yt-player-status');
             const videoId = slide.dataset.vid;
+            const videoTitle = slide.dataset.title || '';
             if (!vid) return;
 
             if (entry.isIntersecting) {
               if (slide.dataset.loaded === '0' && videoId) {
                 slide.dataset.loaded = '1';
                 try {
-                  const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(videoId)}`);
+                  const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(videoId)}&title=${encodeURIComponent(videoTitle)}`);
                   const prep = await prepRes.json();
                   if (prep.ok && prep.token) {
                     vid.onplaying = () => { if (badge) badge.style.display = 'none'; };
