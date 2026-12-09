@@ -5,10 +5,10 @@ const PIXABAY_KEYS = [
 ];
 
 export default async function handler(req, res) {
-  const { action = 'search', q = 'nature', type = 'image', url = '', download = '0', ext = 'jpg' } = req.query;
+  const { action = 'search', q = 'nature', type = 'image', url = '', download = '0', ext = 'jpg', fname = '' } = req.query;
   res.setHeader('Access-Control-Allow-Origin', '*');
 
-  // 1. Proxy Images & Videos through Vercel so School Tablet never shows blank boxes
+  // 1. Proxy Images & Videos through Vercel
   if (action === 'proxy') {
     if (!url || !url.startsWith('http')) return res.status(400).send('Invalid url');
     try {
@@ -18,7 +18,8 @@ export default async function handler(req, res) {
       res.setHeader('Cache-Control', 'public, max-age=86400');
 
       if (download === '1') {
-        res.setHeader('Content-Disposition', `attachment; filename="saad-media.${ext}"`);
+        const safeAscii = String(fname || `saad-${ext}-${Date.now()}-${Math.floor(Math.random() * 10000)}.${ext}`).replace(/[^a-zA-Z0-9._-]/g, '_');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeAscii}"`);
       }
 
       if (r.body) {
@@ -68,7 +69,7 @@ export default async function handler(req, res) {
     } catch {}
   }
 
-  // Fallback to Wikimedia Commons for Images & Videos if Pixabay rate-limits
+  // Fallback to Wikimedia Commons
   try {
     const fileTypeFilter = type === 'video' ? 'filetype:webm|ogg|mp4' : 'filetype:bitmap';
     const wikiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + ' ' + fileTypeFilter)}&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url&iiurlwidth=480&format=json&origin=*`;
