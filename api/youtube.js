@@ -59,7 +59,6 @@ async function scrapeYouTubeSearch(query) {
     const vr = entry.videoRenderer;
     if (!vr || !vr.videoId) continue;
 
-    // Extract full description snippet runs
     const descRuns = vr.detailedMetadataSnippets?.[0]?.snippetText?.runs || vr.descriptionSnippet?.runs || [];
     const description = descRuns.map(r => r.text).join('') || '';
     const views = vr.viewCountText?.simpleText || vr.shortViewCountText?.simpleText || '';
@@ -78,8 +77,58 @@ async function scrapeYouTubeSearch(query) {
   return items;
 }
 
+async function resolveDirectMp4Url(videoId) {
+  // 1. Try Piped 360p muxed MP4
+  for (const host of PIPED_INSTANCES) {
+    try {
+      const r = await fetchWithTimeout(`${host}/streams/${encodeURIComponent(videoId)}`, {}, 5000);
+      if (!r.ok) continue;
+      const info = await r.json();
+      const streams = (info.videoStreams || []).filter(s => !s.videoOnly && s.format === 'MPEG_4');
+      const chosen = streams.find(s => s.quality === '360p') || streams[0];
+      if (chosen && chosen.url) return chosen.url;
+    } catch {}
+  }
+
+  // 2. Try Invidious 360p muxed MP4
+  for (const host of INVIDIOUS_INSTANCES) {
+    try {
+      const r = await fetchWithTimeout(`${host}/api/v1/videos/${encodeURIComponent(videoId)}`, {}, 5000);
+      if (!r.ok) continue;
+      const info = await r.json();
+      const formats = info.formatStreams || [];
+      const mp4 = formats.find(f => f.container === 'mp4' && f.qualityLabel === '360p') || formats[0];
+      if (mp4 && mp4.url) return mp4.url;
+    } catch {}
+  }
+
+  // 3. Try Cobalt API instances for 360p direct MP4
+  for (const host of COBALT_INSTANCES) {
+    try {
+      const r = await fetchWithTimeout(
+        `${host}/`,
+        {
+          method: 'POST',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url: `https://www.youtube.com/watch?v=${videoId}`,
+            videoQuality: '360',
+            filenameStyle: 'basic'
+          })
+        },
+        5500
+      );
+      if (!r.ok) continue;
+      const data = await r.json();
+      if (data && data.url) return data.url;
+    } catch {}
+  }
+
+  return null;
+}
+
 export default async function handler(req, res) {
-  const { action = 'search', q = '', id = '', name = '', type = 'video', filename = 'video' } = req.query;
+  const { action = 'search', q = '', id = '', name = '', type = 'video', download = '0', title = 'video' } = req.query;
   res.setHeader('Access-Control-Allow-Origin', '*');
 
   // Full High-Quality Thumbnail Proxy
@@ -170,88 +219,40 @@ export default async function handler(req, res) {
     return res.status(502).json({ items: [] });
   }
 
-  // Direct 360p MP4 Offline Download Endpoint (Streams directly with Content-Disposition attachment)
-  if (action === 'download360') {
+  // Direct Stream & 360p MP4 Offline Download Proxy (Works on School Tablet!)
+  if (action === 'play' || action === 'download360') {
     if (!id) return res.status(400).send('Missing video id');
-    let directMp4Url = null;
-
-    // 1. Try Cobalt API instances for 360p direct MP4
-    for (const host of COBALT_INSTANCES) {
-      try {
-        const r = await fetchWithTimeout(
-          `${host}/`,
-          {
-            method: 'POST',
-            headers: {
-              'Accept': 'application/json',
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              url: `https://www.youtube.com/watch?v=${id}`,
-              videoQuality: '360',
-              filenameStyle: 'basic'
-            })
-          },
-          6000
-        );
-        if (!r.ok) continue;
-        const data = await r.json();
-        if (data && data.url) {
-          directMp4Url = data.url;
-          break;
-        }
-      } catch {}
-    }
-
-    // 2. Try Piped 360p muxed MP4
+    const directMp4Url = await resolveDirectMp4Url(id);
     if (!directMp4Url) {
-      for (const host of PIPED_INSTANCES) {
-        try {
-          const r = await fetchWithTimeout(`${host}/streams/${encodeURIComponent(id)}`);
-          if (!r.ok) continue;
-          const info = await r.json();
-          const streams = (info.videoStreams || []).filter(s => !s.videoOnly && s.format === 'MPEG_4');
-          const chosen = streams.find(s => s.quality === '360p') || streams[0];
-          if (chosen && chosen.url) {
-            directMp4Url = chosen.url;
-            break;
-          }
-        } catch {}
-      }
-    }
-
-    // 3. Try Invidious 360p muxed MP4
-    if (!directMp4Url) {
-      for (const host of INVIDIOUS_INSTANCES) {
-        try {
-          const r = await fetchWithTimeout(`${host}/api/v1/videos/${encodeURIComponent(id)}`);
-          if (!r.ok) continue;
-          const info = await r.json();
-          const formats = info.formatStreams || [];
-          const mp4 = formats.find(f => f.container === 'mp4' && f.qualityLabel === '360p') || formats[0];
-          if (mp4 && mp4.url) {
-            directMp4Url = mp4.url;
-            break;
-          }
-        } catch {}
-      }
-    }
-
-    if (!directMp4Url) {
-      return res.status(204).end();
+      return res.status(502).send('Stream unavailable');
     }
 
     try {
-      const videoRes = await fetch(directMp4Url, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
-      });
+      const fetchHeaders = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      };
+      if (req.headers.range) {
+        fetchHeaders['Range'] = req.headers.range;
+      }
 
-      const safeFile = encodeURIComponent(`${filename}-360p.mp4`);
-      res.setHeader('Content-Type', 'video/mp4');
-      res.setHeader('Content-Disposition', `attachment; filename="video-360p.mp4"; filename*=UTF-8''${safeFile}`);
+      const videoRes = await fetch(directMp4Url, { headers: fetchHeaders });
+
+      res.setHeader('Content-Type', videoRes.headers.get('content-type') || 'video/mp4');
+      res.setHeader('Accept-Ranges', 'bytes');
       if (videoRes.headers.get('content-length')) {
         res.setHeader('Content-Length', videoRes.headers.get('content-length'));
       }
+      if (videoRes.headers.get('content-range')) {
+        res.setHeader('Content-Range', videoRes.headers.get('content-range'));
+      }
+
+      if (download === '1' || action === 'download360') {
+        const cleanName = String(title || 'video').replace(/[^\w\u0600-\u06FF\s-]/g, '').trim().slice(0, 40) || id;
+        const encoded = encodeURIComponent(`${cleanName}-360p.mp4`);
+        res.setHeader('Content-Disposition', `attachment; filename="video-360p.mp4"; filename*=UTF-8''${encoded}`);
+      }
+
+      res.status(videoRes.status);
 
       if (videoRes.body) {
         const reader = videoRes.body.getReader();
@@ -266,7 +267,7 @@ export default async function handler(req, res) {
         return res.send(buf);
       }
     } catch {
-      return res.status(204).end();
+      return res.status(502).send('Stream pipe error');
     }
   }
 
