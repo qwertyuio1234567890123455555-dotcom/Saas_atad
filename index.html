@@ -171,6 +171,21 @@
       object-fit: cover;
       display: block;
     }
+    .yt-play-badge {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 58px;
+      height: 40px;
+      background: rgba(239, 68, 68, 0.92);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 20px;
+      pointer-events: none;
+    }
     .yt-dur {
       position: absolute;
       bottom: 8px;
@@ -284,7 +299,7 @@
     .yt-video-box {
       position: relative;
       width: 100%;
-      height: 250px;
+      height: 255px;
       background: #000;
       display: flex;
       align-items: center;
@@ -300,14 +315,15 @@
       position: absolute;
       top: 10px;
       right: 10px;
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.92);
       color: #38bdf8;
-      padding: 5px 10px;
+      padding: 6px 12px;
       border-radius: 8px;
       font-size: 12px;
       font-weight: 700;
       pointer-events: none;
       z-index: 5;
+      border: 1px solid #334155;
     }
     .yt-player-info {
       padding: 10px;
@@ -344,13 +360,12 @@
       border-bottom: 1px solid #1e293b;
       flex-shrink: 0;
     }
-    .short-slide video, .short-slide iframe {
+    .short-slide video {
       width: 100%;
       max-width: 460px;
       height: 100%;
       object-fit: contain;
       background: #000;
-      border: 0;
     }
     .short-overlay {
       position: absolute;
@@ -450,7 +465,7 @@
         <button class="chip" id="chip-channel" style="display:none;" onclick="setYTMode('channel')">👤 صفحة القناة</button>
       </div>
 
-      <!-- Direct HTML5 Video Player Box -->
+      <!-- Direct Chunked Video Player Box -->
       <div id="ytPlayerWrap" class="yt-player-wrap">
         <div class="yt-video-box" id="ytPlayerContainer"></div>
         <div class="yt-player-info">
@@ -461,7 +476,7 @@
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn btn-sm btn-green" id="ytSubBtn" onclick="toggleSubCurrent()">+ اشتراك</button>
             <button class="btn btn-sm btn-dark" onclick="openYTFullscreen()">⛶ ملء الشاشة</button>
-            <button class="btn btn-sm btn-dark" onclick="switchPlayerFallback()">🔄 مشغل بديل</button>
+            <button class="btn btn-sm btn-dark" onclick="switchToDailymotionAlt()">🔄 مصدر بديل</button>
             <a id="ytDirectDlBtn" class="btn btn-sm btn-green" href="#">⬇ تحميل 360p</a>
             <button class="btn btn-sm btn-red" onclick="closeYTPlayer()">✕</button>
           </div>
@@ -551,7 +566,6 @@
     let ytMode = 'videos';
     let currentVideo = null;
     let activeChannel = null;
-    let useEmbedPlayer = false;
     let subs = JSON.parse(localStorage.getItem('saad_yt_subs') || '[]');
     let searchHistory = JSON.parse(localStorage.getItem('saad_yt_history') || '["علوم وتكنولوجيا","الذكاء الاصطناعي","وثائقيات"]');
     updateSubCount();
@@ -643,6 +657,7 @@
           <div class="yt-card">
             <div class="yt-thumb-wrap" onclick='playYT(${safeVideoJson})'>
               <img src="${thumbUrl}" loading="lazy" />
+              <div class="yt-play-badge">▶</div>
               ${v.duration ? `<span class="yt-dur">${escapeHtml(v.duration)}</span>` : ''}
             </div>
             <div class="yt-body">
@@ -667,19 +682,18 @@
       }).join('');
     }
 
-    // Play Video via Direct YouTube InnerTube Proxy Stream (No nadeko.net bot-check!)
+    // Play Video via Multi-Source Chunked Proxy Stream
     function playYT(video) {
       currentVideo = video;
-      useEmbedPlayer = false;
       const wrap = document.getElementById('ytPlayerWrap');
       const box = document.getElementById('ytPlayerContainer');
 
-      const streamUrl = `/api/youtube?action=play&id=${encodeURIComponent(video.videoId)}&t=${Date.now()}`;
+      const streamUrl = `/api/youtube?action=play&id=${encodeURIComponent(video.videoId)}`;
       const uniqueFile = `saad-yt-${video.videoId}-${Date.now()}.mp4`;
       const dlUrl = `/api/youtube?action=play&download=1&id=${encodeURIComponent(video.videoId)}&fname=${encodeURIComponent(uniqueFile)}`;
 
       box.innerHTML = `
-        <div id="ytStatusBadge" class="yt-player-status">جاري تحميل الفيديو...</div>
+        <div id="ytStatusBadge" class="yt-player-status">جاري الاتصال بالسيرفر وتشغيل الفيديو...</div>
         <video id="ytDirectVideo" src="${streamUrl}" controls autoplay playsinline></video>
       `;
 
@@ -695,9 +709,10 @@
       vidEl.onerror = () => {
         if (badge) {
           badge.style.display = 'block';
-          badge.style.color = '#fca5a5';
-          badge.textContent = 'تعذر البث المباشر — اضغط 🔄 مشغل بديل أو ⬇ تحميل 360p';
+          badge.style.color = '#fde047';
+          badge.textContent = 'جاري التحويل تلقائياً للمصدر البديل...';
         }
+        switchToDailymotionAlt();
       };
 
       document.getElementById('ytNowTitle').textContent = video.title;
@@ -713,17 +728,20 @@
       wrap.classList.add('open');
     }
 
-    function switchPlayerFallback() {
+    async function switchToDailymotionAlt() {
       if (!currentVideo) return;
       const box = document.getElementById('ytPlayerContainer');
-      const id = encodeURIComponent(currentVideo.videoId);
-      useEmbedPlayer = !useEmbedPlayer;
-
-      if (useEmbedPlayer) {
-        box.innerHTML = `<iframe id="ytDirectVideo" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-      } else {
-        const streamUrl = `/api/youtube?action=play&id=${id}&t=${Date.now()}`;
-        box.innerHTML = `<video id="ytDirectVideo" src="${streamUrl}" controls autoplay playsinline></video>`;
+      box.innerHTML = `<div class="yt-player-status">جاري تشغيل النسخة البديلة...</div>`;
+      try {
+        const res = await fetch(`/api/youtube?action=alt_search&q=${encodeURIComponent(currentVideo.title)}`);
+        const data = await res.json();
+        if (data.dmId) {
+          box.innerHTML = `<iframe id="ytDirectVideo" src="https://geo.dailymotion.com/player.html?video=${encodeURIComponent(data.dmId)}&autoplay=1" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+        } else {
+          box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;">تعذر تشغيل هذا الفيديو، جرب فيديو آخر أو اضغط تحميل 360p.</div>`;
+        }
+      } catch {
+        box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;">تعذر الاتصال بالمصدر البديل.</div>`;
       }
     }
 
@@ -900,7 +918,7 @@
       }).join('');
     }
 
-    // --- QURAN ENGINE (Unique filenames per download so Chrome never asks "Download again?") ---
+    // --- QURAN ENGINE ---
     const SURAHS = ["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
     let allReciters = [
       { name: "مشاري راشد العفاسي", server: "https://server8.mp3quran.net/afs/" },
@@ -997,7 +1015,7 @@
       }
     }
 
-    // --- MEDIA (PIXABAY PROXY) ENGINE - Unique filenames per image/video so Chrome never asks "Download again?" ---
+    // --- MEDIA (PIXABAY PROXY) ENGINE ---
     async function searchMedia() {
       const q = document.getElementById('mediaQuery').value.trim() || 'طبيعة';
       const type = document.getElementById('mediaType').value;
