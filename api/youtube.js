@@ -1,34 +1,67 @@
-const INVIDIOUS_HOSTS = [
-  'https://inv.nadeko.net',
-  'https://yewtu.be',
-  'https://invidious.nerdvpn.de',
-  'https://iv.datura.network',
-  'https://invidious.privacyredirect.com'
+const INNERTUBE_CLIENTS = [
+  {
+    name: 'ANDROID_VR',
+    userAgent: 'com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+    context: {
+      client: {
+        clientName: 'ANDROID_VR',
+        clientVersion: '1.56.21',
+        androidSdkVersion: 32,
+        deviceMake: 'Oculus',
+        deviceModel: 'Quest 3',
+        osName: 'Android',
+        osVersion: '12L',
+        hl: 'ar',
+        gl: 'EG'
+      }
+    }
+  },
+  {
+    name: 'IOS',
+    userAgent: 'com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)',
+    context: {
+      client: {
+        clientName: 'IOS',
+        clientVersion: '19.29.1',
+        deviceMake: 'Apple',
+        deviceModel: 'iPhone16,2',
+        osName: 'iOS',
+        osVersion: '17.5.1',
+        hl: 'ar',
+        gl: 'EG'
+      }
+    }
+  },
+  {
+    name: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+    context: {
+      client: {
+        clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
+        clientVersion: '2.0',
+        hl: 'ar',
+        gl: 'EG'
+      },
+      thirdParty: {
+        embedUrl: 'https://www.youtube.com/'
+      }
+    }
+  },
+  {
+    name: 'MWEB',
+    userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+    context: {
+      client: {
+        clientName: 'MWEB',
+        clientVersion: '2.20240726.00.00',
+        hl: 'ar',
+        gl: 'EG'
+      }
+    }
+  }
 ];
 
-const PIPED_HOSTS = [
-  'https://pipedapi.kavin.rocks',
-  'https://api.piped.private.coffee',
-  'https://pipedapi.adminforge.de',
-  'https://pipedapi.drgns.space'
-];
-
-const COBALT_HOSTS = [
-  'https://api.cobalt.tools',
-  'https://cobalt-api.kwiatekmiki.com',
-  'https://cobalt.api.timelessnesses.me'
-];
-
-function formatDuration(sec) {
-  if (!sec || isNaN(sec)) return '';
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-async function fetchTimeout(url, options = {}, ms = 4500) {
+async function fetchTimeout(url, options = {}, ms = 5500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
@@ -47,7 +80,7 @@ async function scrapeYouTubeSearch(query) {
         'Accept-Language': 'ar,en;q=0.9'
       }
     },
-    6000
+    6500
   );
   const html = await res.text();
   const match = html.match(/var ytInitialData = (\{.*?\});<\/script>/);
@@ -78,59 +111,46 @@ async function scrapeYouTubeSearch(query) {
   return items;
 }
 
-// Parallel fast resolver so Vercel doesn't time out
-async function resolveStreamFast(videoId) {
-  const tasks = [];
-
-  // 1. Invidious parallel checks
-  for (const host of INVIDIOUS_HOSTS) {
-    tasks.push((async () => {
-      const r = await fetchTimeout(`${host}/api/v1/videos/${encodeURIComponent(videoId)}`, {}, 4500);
-      if (!r.ok) throw new Error('bad');
-      const info = await r.json();
-      const formats = info.formatStreams || [];
-      const mp4 = formats.find(f => f.container === 'mp4' && f.qualityLabel === '360p') || formats.find(f => f.container === 'mp4') || formats[0];
-      if (!mp4 || !mp4.url) throw new Error('no url');
-      // Convert relative invidious proxy URLs if returned
-      return mp4.url.startsWith('/') ? `${host}${mp4.url}` : mp4.url;
-    })());
-  }
-
-  // 2. Piped parallel checks
-  for (const host of PIPED_HOSTS) {
-    tasks.push((async () => {
-      const r = await fetchTimeout(`${host}/streams/${encodeURIComponent(videoId)}`, {}, 4500);
-      if (!r.ok) throw new Error('bad');
-      const info = await r.json();
-      const streams = (info.videoStreams || []).filter(s => !s.videoOnly && s.format === 'MPEG_4');
-      const chosen = streams.find(s => s.quality === '360p') || streams[0];
-      if (!chosen || !chosen.url) throw new Error('no url');
-      return chosen.url;
-    })());
-  }
-
-  // 3. Cobalt parallel checks
-  for (const host of COBALT_HOSTS) {
-    tasks.push((async () => {
-      const r = await fetchTimeout(
-        `${host}/`,
-        {
-          method: 'POST',
-          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            url: `https://www.youtube.com/watch?v=${videoId}`,
-            videoQuality: '360',
-            filenameStyle: 'basic'
-          })
+// Direct InnerTube YouTube Player Resolver (Extracts direct googlevideo.com 360p MP4 matching Vercel IP)
+async function resolveDirectYouTubeStream(videoId) {
+  const tasks = INNERTUBE_CLIENTS.map(async (clientCfg) => {
+    const r = await fetchTimeout(
+      'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': clientCfg.userAgent,
+          'Origin': 'https://www.youtube.com',
+          'Referer': `https://www.youtube.com/watch?v=${videoId}`
         },
-        4500
-      );
-      if (!r.ok) throw new Error('bad');
-      const data = await r.json();
-      if (!data || !data.url) throw new Error('no url');
-      return data.url;
-    })());
-  }
+        body: JSON.stringify({
+          videoId,
+          context: clientCfg.context,
+          playbackContext: {
+            contentPlaybackContext: {
+              html5Preference: 'HTML5_PREF_WANTS'
+            }
+          },
+          contentCheckOk: true,
+          racyCheckOk: true
+        })
+      },
+      5500
+    );
+
+    if (!r.ok) throw new Error('InnerTube HTTP ' + r.status);
+    const data = await r.json();
+    const formats = data?.streamingData?.formats || [];
+    // Prefer itag 18 (360p muxed MP4 with audio+video) or any direct muxed MP4
+    const mp4 =
+      formats.find(f => f.itag === 18 && f.url) ||
+      formats.find(f => f.url && (f.mimeType || '').includes('video/mp4')) ||
+      formats.find(f => f.url);
+
+    if (!mp4 || !mp4.url) throw new Error('No direct URL in ' + clientCfg.name);
+    return { url: mp4.url, userAgent: clientCfg.userAgent };
+  });
 
   try {
     return await Promise.any(tasks);
@@ -140,7 +160,7 @@ async function resolveStreamFast(videoId) {
 }
 
 export default async function handler(req, res) {
-  const { action = 'search', q = '', id = '', name = '', type = 'video', download = '0', title = 'video' } = req.query;
+  const { action = 'search', q = '', id = '', name = '', type = 'video', download = '0', fname = '' } = req.query;
   res.setHeader('Access-Control-Allow-Origin', '*');
 
   // 1. Thumbnail Proxy
@@ -183,24 +203,24 @@ export default async function handler(req, res) {
     }
   }
 
-  // 4. Direct Video Stream & 360p Download Proxy
+  // 4. Direct Stream & 360p MP4 Download Proxy
   if (action === 'play' || action === 'download360') {
     if (!id) return res.status(400).send('Missing video id');
-    const directMp4Url = await resolveStreamFast(id);
+    const resolved = await resolveDirectYouTubeStream(id);
 
-    if (!directMp4Url) {
-      return res.status(502).send('No active stream found');
+    if (!resolved || !resolved.url) {
+      return res.status(502).send('Direct YouTube stream unavailable');
     }
 
     try {
       const fetchHeaders = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        'User-Agent': resolved.userAgent
       };
       if (req.headers.range) {
         fetchHeaders['Range'] = req.headers.range;
       }
 
-      const videoRes = await fetch(directMp4Url, { headers: fetchHeaders });
+      const videoRes = await fetch(resolved.url, { headers: fetchHeaders });
 
       res.setHeader('Content-Type', videoRes.headers.get('content-type') || 'video/mp4');
       res.setHeader('Accept-Ranges', 'bytes');
@@ -212,9 +232,8 @@ export default async function handler(req, res) {
       }
 
       if (download === '1' || action === 'download360') {
-        const cleanName = String(title || 'video').replace(/[^\w\u0600-\u06FF\s-]/g, '').trim().slice(0, 40) || id;
-        const encoded = encodeURIComponent(`${cleanName}-360p.mp4`);
-        res.setHeader('Content-Disposition', `attachment; filename="video-360p.mp4"; filename*=UTF-8''${encoded}`);
+        const safeAscii = String(fname || `saad-yt-${id}-${Date.now()}.mp4`).replace(/[^a-zA-Z0-9._-]/g, '_');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeAscii}"`);
       }
 
       res.status(videoRes.status);
