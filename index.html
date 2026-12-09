@@ -6,7 +6,6 @@
   <meta name="theme-color" content="#0f172a" />
   <title>عتاد السعد</title>
   <link rel="manifest" href="/manifest.json" />
-  <script src="/api/youtube?action=hlsjs"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -300,15 +299,16 @@
     .yt-video-box {
       position: relative;
       width: 100%;
-      height: 255px;
+      height: 260px;
       background: #000;
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    .yt-video-box video {
+    .yt-video-box iframe, .yt-video-box video {
       width: 100%;
       height: 100%;
+      border: 0;
       background: #000;
     }
     .yt-player-status {
@@ -363,28 +363,26 @@
       border-bottom: 1px solid #1e293b;
       flex-shrink: 0;
     }
-    .short-slide video {
+    .short-slide iframe {
       width: 100%;
       max-width: 460px;
-      height: 100%;
-      object-fit: contain;
+      height: calc(100% - 75px);
+      border: 0;
       background: #000;
     }
     .short-overlay {
-      position: absolute;
-      bottom: 14px;
-      right: 12px;
-      left: 12px;
-      background: linear-gradient(transparent, rgba(0,0,0,0.92));
-      padding: 12px;
-      border-radius: 10px;
+      width: 100%;
+      height: 75px;
+      background: #0f172a;
+      padding: 10px 12px;
       display: flex;
       justify-content: space-between;
-      align-items: flex-end;
+      align-items: center;
       gap: 8px;
+      border-top: 1px solid #1e293b;
     }
-    .short-overlay-title { font-size: 14px; font-weight: 700; color: #fff; }
-    .short-overlay-ch { font-size: 12px; color: var(--primary); margin-top: 4px; cursor: pointer; text-decoration: underline; }
+    .short-overlay-title { font-size: 13px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .short-overlay-ch { font-size: 12px; color: var(--primary); margin-top: 3px; cursor: pointer; text-decoration: underline; }
 
     /* Media Grid - Full Tablet Width */
     .media-grid {
@@ -468,7 +466,7 @@
         <button class="chip" id="chip-channel" style="display:none;" onclick="setYTMode('channel')">👤 صفحة القناة</button>
       </div>
 
-      <!-- Hybrid HLS/MP4 Video Player Box -->
+      <!-- Reverse-Proxied YouTube Player Box -->
       <div id="ytPlayerWrap" class="yt-player-wrap">
         <div class="yt-video-box" id="ytPlayerContainer"></div>
         <div class="yt-player-info">
@@ -479,7 +477,7 @@
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn btn-sm btn-green" id="ytSubBtn" onclick="toggleSubCurrent()">+ اشتراك</button>
             <button class="btn btn-sm btn-dark" onclick="openYTFullscreen()">⛶ ملء الشاشة</button>
-            <button class="btn btn-sm btn-dark" onclick="retryCurrentYT()">🔄 إعادة المحاولة</button>
+            <button class="btn btn-sm btn-dark" onclick="toggleAltMp4Player()">🔄 مشغل MP4 بديل</button>
             <button id="ytPlayerDlBtn" class="btn btn-sm btn-green" onclick="downloadCurrentYT(this)">⬇ تحميل 360p</button>
             <button class="btn btn-sm btn-red" onclick="closeYTPlayer()">✕</button>
           </div>
@@ -565,11 +563,10 @@
       }
     }
 
-    // --- YOUTUBE ENGINE (Multi-Source + Auto-Proxy Fallback) ---
+    // --- YOUTUBE ENGINE (Built-in Reverse Proxy Player) ---
     let ytMode = 'videos';
     let currentVideo = null;
-    let currentPrep = null;
-    let activeHls = null;
+    let usingAltMp4 = false;
     let activeChannel = null;
     let subs = JSON.parse(localStorage.getItem('saad_yt_subs') || '[]');
     let searchHistory = JSON.parse(localStorage.getItem('saad_yt_history') || '["علوم وتكنولوجيا","الذكاء الاصطناعي","وثائقيات"]');
@@ -655,7 +652,6 @@
         const safeVideoJson = JSON.stringify(v).replace(/'/g, "&#39;");
         const safeChJson = JSON.stringify({ id: v.channelId, name: v.channelName }).replace(/'/g, "&#39;");
         const thumbUrl = `/api/youtube?action=thumb&id=${encodeURIComponent(v.videoId)}`;
-        const safeTitle = escapeHtml(v.title).replace(/'/g, "\\'");
         return `
           <div class="yt-card">
             <div class="yt-thumb-wrap" onclick='playYT(${safeVideoJson})'>
@@ -674,7 +670,7 @@
               <div class="yt-desc-box">
                 <div class="yt-desc-top">
                   <img class="yt-desc-mini-img" src="${thumbUrl}" onclick='playYT(${safeVideoJson})' />
-                  <button class="btn btn-sm btn-green" style="flex:1;" onclick="downloadYTVideo('${escapeHtml(v.videoId)}', '${safeTitle}', this)">⬇ تحميل 360p</button>
+                  <button class="btn btn-sm btn-green" style="flex:1;" onclick="downloadYTVideo('${escapeHtml(v.videoId)}', this)">⬇ تحميل 360p</button>
                   <button class="btn btn-sm" onclick='playYT(${safeVideoJson})'>▶ تشغيل</button>
                 </div>
                 <div class="yt-desc-text">${escapeHtml(v.description || 'اضغط تشغيل للمشاهدة أو تحميل لتنزيل الفيديو بجودة 360p.')}</div>
@@ -685,46 +681,17 @@
       }).join('');
     }
 
-    function destroyActiveHls() {
-      if (activeHls) {
-        try { activeHls.destroy(); } catch {}
-        activeHls = null;
-      }
+    function getProxiedEmbedSrc(videoId, isShort = false) {
+      const target = isShort
+        ? `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&loop=1&playlist=${encodeURIComponent(videoId)}&playsinline=1&rel=0&hl=ar`
+        : `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&playsinline=1&rel=0&hl=ar`;
+      return `/api/youtube?action=px&u=${encodeURIComponent(target)}`;
     }
 
-    function attachStreamToVideo(videoEl, prep, badgeEl) {
-      destroyActiveHls();
-      if (prep.kind === 'hls') {
-        const hlsUrl = `/api/youtube?action=hls&token=${encodeURIComponent(prep.token)}`;
-        if (window.Hls && window.Hls.isSupported()) {
-          activeHls = new window.Hls({ maxBufferLength: 15, maxMaxBufferLength: 30 });
-          activeHls.loadSource(hlsUrl);
-          activeHls.attachMedia(videoEl);
-          activeHls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-            videoEl.play().catch(() => {});
-          });
-          activeHls.on(window.Hls.Events.ERROR, (_, data) => {
-            if (data.fatal && badgeEl) {
-              badgeEl.style.display = 'block';
-              badgeEl.style.color = '#fca5a5';
-              badgeEl.textContent = 'توقف البث — اضغط 🔄 إعادة المحاولة';
-            }
-          });
-        } else {
-          videoEl.src = hlsUrl;
-          videoEl.play().catch(() => {});
-        }
-      } else {
-        videoEl.src = `/api/youtube?action=play&token=${encodeURIComponent(prep.token)}`;
-        videoEl.play().catch(() => {});
-      }
-    }
-
-    async function playYT(video) {
+    // Play Video immediately through built-in Vercel Reverse Proxy
+    function playYT(video) {
       currentVideo = video;
-      currentPrep = null;
-      destroyActiveHls();
-
+      usingAltMp4 = false;
       const wrap = document.getElementById('ytPlayerWrap');
       const box = document.getElementById('ytPlayerContainer');
 
@@ -735,68 +702,52 @@
       updateCurrentSubBtn();
       wrap.classList.add('open');
 
-      box.innerHTML = `<div id="ytStatusBadge" class="yt-player-status">⏳ جاري تجهيز الفيديو وتشغيله...</div>`;
+      const proxiedIframeUrl = getProxiedEmbedSrc(video.videoId, false);
+      box.innerHTML = `<iframe id="ytDirectVideo" src="${proxiedIframeUrl}" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`;
+    }
 
+    async function toggleAltMp4Player() {
+      if (!currentVideo) return;
+      const box = document.getElementById('ytPlayerContainer');
+      usingAltMp4 = !usingAltMp4;
+
+      if (!usingAltMp4) {
+        const proxiedIframeUrl = getProxiedEmbedSrc(currentVideo.videoId, false);
+        box.innerHTML = `<iframe id="ytDirectVideo" src="${proxiedIframeUrl}" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`;
+        return;
+      }
+
+      box.innerHTML = `<div class="yt-player-status">⏳ جاري تجهيز مشغل MP4 المباشر...</div>`;
       try {
-        const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(video.videoId)}&title=${encodeURIComponent(video.title)}`);
+        const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(currentVideo.videoId)}`);
         const prep = await prepRes.json();
-
-        if (!prep.ok || !prep.token) {
-          box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;border-color:#ef4444;">تعذر جلب هذا الفيديو — اضغط 🔄 إعادة المحاولة أو جرب فيديو آخر</div>`;
-          return;
+        if (prep.ok && prep.token) {
+          const streamUrl = `/api/youtube?action=play&id=${encodeURIComponent(currentVideo.videoId)}&token=${encodeURIComponent(prep.token)}`;
+          box.innerHTML = `<video id="ytDirectVideo" src="${streamUrl}" controls autoplay playsinline></video>`;
+        } else {
+          box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;">تعذر مشغل MP4 — اضغط 🔄 للعودة للمشغل الأساسي</div>`;
         }
-
-        currentPrep = prep;
-        box.innerHTML = `
-          <div id="ytStatusBadge" class="yt-player-status">▶ جاري بدء التشغيل...</div>
-          <video id="ytDirectVideo" controls autoplay playsinline></video>
-        `;
-
-        const vidEl = document.getElementById('ytDirectVideo');
-        const badge = document.getElementById('ytStatusBadge');
-
-        vidEl.onplaying = () => { if (badge) badge.style.display = 'none'; };
-        vidEl.oncanplay = () => { if (badge) badge.style.display = 'none'; };
-        vidEl.onerror = () => {
-          if (badge) {
-            badge.style.display = 'block';
-            badge.style.color = '#fca5a5';
-            badge.style.borderColor = '#ef4444';
-            badge.textContent = 'توقف البث — اضغط 🔄 إعادة المحاولة أو ⬇ تحميل 360p';
-          }
-        };
-
-        attachStreamToVideo(vidEl, prep, badge);
       } catch {
-        box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;border-color:#ef4444;">حدث خطأ في الاتصال بالسيرفر</div>`;
+        box.innerHTML = `<div class="yt-player-status" style="color:#fca5a5;">حدث خطأ — اضغط 🔄 للعودة للمشغل الأساسي</div>`;
       }
     }
 
-    function retryCurrentYT() {
-      if (currentVideo) playYT(currentVideo);
-    }
-
-    async function downloadYTVideo(videoId, title, btnEl) {
+    async function downloadYTVideo(videoId, btnEl) {
       const origText = btnEl.textContent;
       btnEl.textContent = '⏳ جاري التجهيز...';
       btnEl.disabled = true;
 
       try {
-        let prep = (currentVideo && currentVideo.videoId === videoId && currentPrep) ? currentPrep : null;
-        if (!prep) {
-          const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(videoId)}&title=${encodeURIComponent(title || '')}`);
-          const data = await prepRes.json();
-          if (data.ok && data.token) prep = data;
-        }
+        const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(videoId)}`);
+        const prep = await prepRes.json();
 
-        if (!prep || !prep.token) {
+        if (!prep.ok || !prep.token) {
           btnEl.textContent = '❌ غير متاح';
           setTimeout(() => { btnEl.textContent = origText; btnEl.disabled = false; }, 2200);
           return;
         }
 
-        const ext = prep.kind === 'hls' ? 'ts' : 'mp4';
-        const uniqueFile = `saad-yt-${videoId}-${Date.now()}.${ext}`;
+        const uniqueFile = `saad-yt-${videoId}-${Date.now()}.mp4`;
         const dlUrl = `/api/youtube?action=play&download=1&id=${encodeURIComponent(videoId)}&token=${encodeURIComponent(prep.token)}&fname=${encodeURIComponent(uniqueFile)}`;
         const a = document.createElement('a');
         a.href = dlUrl;
@@ -814,7 +765,7 @@
     }
 
     function downloadCurrentYT(btnEl) {
-      if (currentVideo) downloadYTVideo(currentVideo.videoId, currentVideo.title, btnEl);
+      if (currentVideo) downloadYTVideo(currentVideo.videoId, btnEl);
     }
 
     function openYTFullscreen() {
@@ -826,13 +777,12 @@
     }
 
     function closeYTPlayer() {
-      destroyActiveHls();
       const box = document.getElementById('ytPlayerContainer');
       box.innerHTML = '';
       document.getElementById('ytPlayerWrap').classList.remove('open');
     }
 
-    // Load Shorts based on user's past search queries
+    // Load Shorts using the same built-in Vercel Reverse Proxy
     async function loadRecommendedShorts(explicitQuery) {
       const feed = document.getElementById('shortsFeed');
       feed.innerHTML = '<div style="padding:30px;text-align:center;color:#94a3b8;">جاري تجهيز فيديوهات الشورتس من اهتمامات بحثك...</div>';
@@ -861,52 +811,31 @@
           return;
         }
 
-        feed.innerHTML = merged.map(v => {
+        feed.innerHTML = merged.map((v, idx) => {
           const safeChJson = JSON.stringify({ id: v.channelId, name: v.channelName }).replace(/'/g, "&#39;");
-          const safeTitle = escapeHtml(v.title).replace(/'/g, "\\'");
+          const embedSrc = getProxiedEmbedSrc(v.videoId, true);
           return `
-            <div class="short-slide" data-vid="${escapeHtml(v.videoId)}" data-title="${escapeHtml(v.title)}" data-loaded="0">
-              <div class="yt-player-status">⏳ جاري تحميل الشورت...</div>
-              <video controls loop playsinline preload="none"></video>
+            <div class="short-slide" data-src="${embedSrc}">
+              <iframe ${idx === 0 ? `src="${embedSrc}"` : ''} allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
               <div class="short-overlay">
-                <div style="flex:1;">
+                <div style="flex:1; min-width:0;">
                   <div class="short-overlay-title">${escapeHtml(v.title)}</div>
                   <div class="short-overlay-ch" onclick='openChannel(${safeChJson})'>👤 ${escapeHtml(v.channelName)}</div>
                 </div>
-                <button class="btn btn-sm btn-green" onclick="downloadYTVideo('${escapeHtml(v.videoId)}', '${safeTitle}', this)">⬇ تحميل</button>
+                <button class="btn btn-sm btn-green" onclick="downloadYTVideo('${escapeHtml(v.videoId)}', this)">⬇ تحميل</button>
               </div>
             </div>
           `;
         }).join('');
 
         const observer = new IntersectionObserver((entries) => {
-          entries.forEach(async entry => {
-            const slide = entry.target;
-            const vid = slide.querySelector('video');
-            const badge = slide.querySelector('.yt-player-status');
-            const videoId = slide.dataset.vid;
-            const videoTitle = slide.dataset.title || '';
-            if (!vid) return;
-
+          entries.forEach(entry => {
+            const frame = entry.target.querySelector('iframe');
+            if (!frame) return;
             if (entry.isIntersecting) {
-              if (slide.dataset.loaded === '0' && videoId) {
-                slide.dataset.loaded = '1';
-                try {
-                  const prepRes = await fetch(`/api/youtube?action=prepare&id=${encodeURIComponent(videoId)}&title=${encodeURIComponent(videoTitle)}`);
-                  const prep = await prepRes.json();
-                  if (prep.ok && prep.token) {
-                    vid.onplaying = () => { if (badge) badge.style.display = 'none'; };
-                    vid.oncanplay = () => { if (badge) badge.style.display = 'none'; };
-                    attachStreamToVideo(vid, prep, badge);
-                  } else if (badge) {
-                    badge.textContent = 'تعذر تحميل هذا الشورت — اسحب للتالي';
-                  }
-                } catch {}
-              } else {
-                vid.play().catch(() => {});
-              }
+              if (!frame.src) frame.src = entry.target.dataset.src;
             } else {
-              vid.pause();
+              frame.removeAttribute('src');
             }
           });
         }, { root: feed, threshold: 0.65 });
